@@ -11,7 +11,6 @@ interface FormState {
   title: string;
   date: string;
   tags: string;
-  slug: string;
   content: string;
 }
 
@@ -67,7 +66,6 @@ function blankForm(): FormState {
     title: "",
     date: new Date().toISOString().slice(0, 10),
     tags: "",
-    slug: "",
     content: "",
   };
 }
@@ -165,7 +163,6 @@ async function open(note: NoteMeta) {
       title: detail.title,
       date: detail.date,
       tags: detail.tags.join(", "),
-      slug: detail.slug ?? "",
       content: detail.content,
     };
     showPreview.value = false;
@@ -188,7 +185,6 @@ async function save() {
       title: form.value.title,
       date: form.value.date,
       tags: tagsArray.value,
-      slug: form.value.slug,
       content: form.value.content,
     };
     const result = editingPath.value
@@ -313,10 +309,6 @@ onMounted(() => {
           <label>
             <span>标签（逗号分隔，第一个作为保存目录）</span>
             <input v-model="form.tags" type="text" placeholder="学习笔记, Go" />
-          </label>
-          <label class="full">
-            <span>固定链接 slug（可选，留空自动生成）</span>
-            <input v-model="form.slug" type="text" placeholder="my-post" />
           </label>
         </div>
 
@@ -579,10 +571,6 @@ h2 {
   gap: 4px;
   font-size: 0.78rem;
   color: var(--text-tertiary);
-}
-
-.grid .full {
-  grid-column: 1 / -1;
 }
 
 input {

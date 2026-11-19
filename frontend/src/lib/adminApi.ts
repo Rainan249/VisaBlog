@@ -15,7 +15,6 @@ export interface NoteMeta {
   title: string;
   date: string;
   tags: string[];
-  slug?: string;
 }
 
 export interface Note extends NoteMeta {
@@ -44,7 +43,6 @@ export interface NotePayload {
   title: string;
   date: string;
   tags: string[];
-  slug: string;
   content: string;
 }
 

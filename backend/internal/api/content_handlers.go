@@ -105,12 +105,11 @@ type notePayload struct {
 	Title   string   `json:"title"`
 	Date    string   `json:"date"`
 	Tags    []string `json:"tags"`
-	Slug    string   `json:"slug"`
 	Content string   `json:"content"`
 }
 
 func (p notePayload) input() store.NoteInput {
-	return store.NoteInput{Title: p.Title, Date: p.Date, Tags: p.Tags, Slug: p.Slug, Content: p.Content}
+	return store.NoteInput{Title: p.Title, Date: p.Date, Tags: p.Tags, Content: p.Content}
 }
 
 func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {

@@ -20,7 +20,6 @@ type Note struct {
 	Title   string   `json:"title"`
 	Date    string   `json:"date"`
 	Tags    []string `json:"tags"`
-	Slug    string   `json:"slug,omitempty"`
 	Content string   `json:"content,omitempty"`
 }
 
@@ -28,7 +27,6 @@ type NoteInput struct {
 	Title   string   `json:"title"`
 	Date    string   `json:"date"`
 	Tags    []string `json:"tags"`
-	Slug    string   `json:"slug"`
 	Content string   `json:"content"`
 }
 
@@ -36,7 +34,6 @@ type frontMatter struct {
 	Title string   `yaml:"title"`
 	Date  string   `yaml:"date"`
 	Tags  []string `yaml:"tags,omitempty"`
-	Slug  string   `yaml:"slug,omitempty"`
 }
 
 func (s *Store) ListNotes(category string) ([]Note, error) {
@@ -145,7 +142,6 @@ func (s *Store) GetNote(rel string) (Note, error) {
 		Title:   fm.Title,
 		Date:    fm.Date,
 		Tags:    tags,
-		Slug:    fm.Slug,
 		Content: body,
 	}, nil
 }
@@ -278,7 +274,7 @@ func writeNote(full string, in NoteInput, fallbackName string) error {
 			tags = append(tags, tag)
 		}
 	}
-	fm := frontMatter{Title: title, Date: date, Tags: tags, Slug: strings.TrimSpace(in.Slug)}
+	fm := frontMatter{Title: title, Date: date, Tags: tags}
 	head, err := yaml.Marshal(fm)
 	if err != nil {
 		return err
@@ -328,7 +324,6 @@ func parseFrontMatter(raw string) (frontMatter, string, error) {
 	fm.Title = asString(data["title"])
 	fm.Date = asString(data["date"])
 	fm.Tags = asStringSlice(data["tags"])
-	fm.Slug = asString(data["slug"])
 	return fm, body, nil
 }
 
