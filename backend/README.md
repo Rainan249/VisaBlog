@@ -33,7 +33,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | 笔记 | `../frontend/posts/<分类路径>/<slug>.md` | 直接进入站点内容目录，构建时自动收录 |
 | 图片 | `../frontend/public/uploads/<分类路径>/` | 开发时由 Vite 直接服务，构建时复制到 `dist/uploads` |
 
-图片分类就是目录层级，任意深度；后台新建的笔记默认落在 `posts/` 根目录，归类由 frontmatter 标签决定，已有笔记保持原目录不动。
+图片分类就是目录层级，任意深度；后台新建的笔记可选保存目录（默认 `posts/` 根目录），归类由 frontmatter 标签决定，已有笔记保持原目录不动。
 
 ## API 一览
 

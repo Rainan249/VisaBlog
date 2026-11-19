@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { adminApi, type NoteMeta } from "../../lib/adminApi";
+import { adminApi, type NoteMeta, type TreeNode } from "../../lib/adminApi";
 import { renderMarkdown } from "../../lib/markdown";
+
+/** 「未打标签」筛选项的哨兵值，避免和真实标签重名 */
+const UNTAGGED = "__untagged__";
 
 interface FormState {
   name: string;
@@ -36,14 +39,57 @@ const tags = computed(() => {
   );
 });
 
-const filteredNotes = computed(() =>
-  activeTag.value
+const filteredNotes = computed(() => {
+  if (activeTag.value === UNTAGGED) {
+    return notes.value.filter((note) => note.tags.length === 0);
+  }
+  return activeTag.value
     ? notes.value.filter((note) => note.tags.includes(activeTag.value))
-    : notes.value
+    : notes.value;
+});
+
+const untaggedCount = computed(
+  () => notes.value.filter((note) => note.tags.length === 0).length
 );
+
+const heading = computed(() => {
+  if (activeTag.value === UNTAGGED) return "未打标签";
+  return activeTag.value || "全部文章";
+});
 
 function selectTag(tag: string) {
   activeTag.value = activeTag.value === tag ? "" : tag;
+}
+
+/* 新建笔记的保存目录：默认 posts/ 根目录，也可选已有目录 */
+const directoryTree = ref<TreeNode[]>([]);
+const newCategory = ref("");
+
+const directoryOptions = computed(() => {
+  const paths: string[] = [];
+  const walk = (nodes: TreeNode[]) => {
+    for (const node of nodes) {
+      paths.push(node.path);
+      walk(node.children ?? []);
+    }
+  };
+  walk(directoryTree.value);
+  return paths;
+});
+
+const saveHint = computed(() =>
+  newCategory.value
+    ? `新笔记保存到 posts/${newCategory.value}`
+    : "新笔记保存到 posts/ 根目录"
+);
+
+async function loadDirectories() {
+  try {
+    const { tree } = await adminApi.tree("notes");
+    directoryTree.value = tree;
+  } catch {
+    /* 目录列表只是辅助，失败不影响编辑 */
+  }
 }
 
 function blankForm(): FormState {
@@ -114,7 +160,8 @@ async function save() {
   notice.value = "";
   try {
     const payload = {
-      category: "",
+      // 更新时后端按 path 定位，category 只在新建时生效
+      category: editingPath.value ? "" : newCategory.value,
       name: form.value.name || form.value.title,
       title: form.value.title,
       date: form.value.date,
@@ -154,14 +201,17 @@ async function togglePreview() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  loadDirectories();
+});
 </script>
 
 <template>
   <div class="notes">
     <div class="toolbar">
       <div class="toolbar-title">
-        <h2>{{ activeTag || "全部文章" }}</h2>
+        <h2>{{ heading }}</h2>
         <span class="count">{{ filteredNotes.length }} 篇</span>
       </div>
       <div class="actions">
@@ -192,6 +242,15 @@ onMounted(load);
         >
           <span class="tag-name">{{ tag }}</span>
           <span class="tag-count">{{ count }}</span>
+        </button>
+        <button
+          v-if="untaggedCount > 0"
+          class="tag-item"
+          :class="{ active: activeTag === UNTAGGED }"
+          @click="activeTag = UNTAGGED"
+        >
+          <span class="tag-name">未打标签</span>
+          <span class="tag-count">{{ untaggedCount }}</span>
         </button>
         <p v-if="tags.length === 0" class="hint">还没有标签</p>
       </aside>
@@ -226,6 +285,13 @@ onMounted(load);
             <span>文件名</span>
             <input v-model="form.name" type="text" placeholder="留空则用标题" :disabled="!!editingPath" />
           </label>
+          <label v-if="!editingPath">
+            <span>保存目录</span>
+            <select v-model="newCategory">
+              <option value="">posts/ 根目录</option>
+              <option v-for="dir in directoryOptions" :key="dir" :value="dir">{{ dir }}</option>
+            </select>
+          </label>
           <label>
             <span>标签（逗号分隔，第一个作为分类）</span>
             <input v-model="form.tags" type="text" placeholder="学习笔记, Go" />
@@ -239,7 +305,7 @@ onMounted(load);
         <div class="editor-tabs">
           <button class="tab" :class="{ active: !showPreview }" @click="showPreview = false">编辑</button>
           <button class="tab" :class="{ active: showPreview }" @click="togglePreview">预览</button>
-          <span class="path">{{ editingPath || "新笔记保存到 posts/ 根目录" }}</span>
+          <span class="path">{{ editingPath || saveHint }}</span>
         </div>
 
         <textarea
@@ -489,7 +555,8 @@ h2 {
   grid-column: 1 / -1;
 }
 
-input {
+input,
+select {
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border);
@@ -500,7 +567,8 @@ input {
   outline: none;
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: var(--accent);
 }
 

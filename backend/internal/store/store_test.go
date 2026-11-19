@@ -95,6 +95,63 @@ func TestTreeChildrenNeverNil(t *testing.T) {
 	}
 }
 
+func TestListAllNotes(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateCategory(KindNotes, "", "学习笔记"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote("学习笔记", "a", NoteInput{
+		Title: "A", Date: "2026-09-01", Tags: []string{"学习笔记"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateCategory(KindNotes, "学习笔记", "嵌套"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote("学习笔记/嵌套", "b", NoteInput{
+		Title: "B", Date: "2026-09-02", Tags: []string{"Go"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote("", "", NoteInput{
+		Title: "C", Date: "2026-09-03",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// 隐藏目录（如 .obsidian）里的笔记应被忽略
+	hidden := filepath.Join(root, "notes", ".obsidian")
+	if err := os.MkdirAll(hidden, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hidden, "x.md"), []byte("---\ntitle: X\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	notes, err := st.ListAllNotes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) != 3 {
+		t.Fatalf("应返回 3 篇笔记，实际 %d: %+v", len(notes), notes)
+	}
+	if notes[0].Title != "C" || notes[1].Title != "B" || notes[2].Title != "A" {
+		t.Fatalf("应按日期倒序: %+v", notes)
+	}
+	if notes[1].Path != "学习笔记/嵌套/b.md" {
+		t.Fatalf("路径应为相对 posts 根的斜杠路径: %s", notes[1].Path)
+	}
+	if notes[1].Content != "" {
+		t.Fatal("列表结果不应包含正文")
+	}
+	if notes[0].Tags == nil || len(notes[0].Tags) != 0 {
+		t.Fatalf("无标签笔记的 Tags 应为空数组而不是 nil: %#v", notes[0].Tags)
+	}
+}
+
 func TestSafeUploadName(t *testing.T) {
 	if _, err := safeUploadName("../../evil.png"); err != nil {
 		// filepath.Base 会把它降级成 evil.png，属于可接受行为

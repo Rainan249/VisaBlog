@@ -135,12 +135,16 @@ func (s *Store) GetNote(rel string) (Note, error) {
 			fm.Date = info.ModTime().Format("2006-01-02")
 		}
 	}
+	tags := fm.Tags
+	if tags == nil {
+		tags = []string{} // 序列化成 []，避免前端拿到 null
+	}
 	return Note{
 		Path:    rel,
 		Name:    name,
 		Title:   fm.Title,
 		Date:    fm.Date,
-		Tags:    fm.Tags,
+		Tags:    tags,
 		Slug:    fm.Slug,
 		Content: body,
 	}, nil

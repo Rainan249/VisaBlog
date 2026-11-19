@@ -73,7 +73,7 @@ AUTH_DISABLED=true
 | 后台上传图片 | `frontend/public/uploads/<分类路径>/` |
 | 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
 
-后台的笔记按 frontmatter 标签归类浏览，不再展示目录树；新建笔记保存到 `posts/` 根目录，分类由标签决定。图片仍按目录上传、新建/重命名/删除分类。
+后台的笔记按 frontmatter 标签归类浏览，不再展示目录树；新建笔记可选保存目录（默认 `posts/` 根目录），分类由标签决定。图片仍按目录上传、新建/重命名/删除分类。
 
 ## 部署
 
