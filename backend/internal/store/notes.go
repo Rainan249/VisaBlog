@@ -169,7 +169,29 @@ func noteDir(tags []string) string {
 	return name
 }
 
-func (s *Store) CreateNote(name string, in NoteInput) (Note, error) {
+// noteFileName 把标题转成文件名（不含 .md），只去掉文件系统不支持的字符，
+// 保留空格、大小写和中文，保证「标题就是文件名」。
+func noteFileName(title string) string {
+	title = strings.TrimSuffix(strings.TrimSpace(title), ".md")
+	name := strings.Map(func(r rune) rune {
+		switch r {
+		case '/', '\\', '<', '>', ':', '"', '|', '?', '*', 0:
+			return ' '
+		}
+		if r < 0x20 {
+			return ' '
+		}
+		return r
+	}, title)
+	name = strings.Join(strings.Fields(name), " ")
+	name = strings.Trim(name, ". ")
+	if name == "" || isReservedWindowsName(name) {
+		return ""
+	}
+	return name
+}
+
+func (s *Store) CreateNote(in NoteInput) (Note, error) {
 	category := noteDir(in.Tags)
 	dir, err := s.resolve(KindNotes, category)
 	if err != nil {
@@ -179,11 +201,7 @@ func (s *Store) CreateNote(name string, in NoteInput) (Note, error) {
 		return Note{}, err
 	}
 
-	base := strings.TrimSuffix(strings.TrimSpace(name), ".md")
-	if base == "" {
-		base = in.Title
-	}
-	base = Slugify(base)
+	base := noteFileName(in.Title)
 	if base == "" {
 		base = "untitled-" + time.Now().Format("20060102-150405")
 	}
@@ -213,30 +231,48 @@ func (s *Store) UpdateNote(rel string, in NoteInput) (Note, error) {
 		return Note{}, ErrNotFound
 	}
 	base := strings.TrimSuffix(path.Base(rel), ".md")
+	// 标题即文件名：标题变了要跟着改名；标签变了要跟着换目录
+	newBase := noteFileName(in.Title)
+	if newBase == "" {
+		newBase = base
+	}
 
-	// 标签变了就把笔记挪到新标签目录，保证目录与标签一致
-	targetRel := path.Join(noteDir(in.Tags), base+".md")
+	targetRel := path.Join(noteDir(in.Tags), newBase+".md")
 	if targetRel != rel {
 		targetFull, err := s.resolve(KindNotes, targetRel)
 		if err != nil {
 			return Note{}, err
 		}
-		if _, err := os.Stat(targetFull); err == nil {
-			return Note{}, ErrExists
+		// 目标存在且不是同一个文件时报冲突（Windows 大小写不敏感需要 SameFile 判断）
+		sameFile := false
+		if stat, err := os.Stat(targetFull); err == nil {
+			if cur, curErr := os.Stat(full); curErr == nil && os.SameFile(stat, cur) {
+				sameFile = true
+			} else {
+				return Note{}, ErrExists
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(targetFull), 0o755); err != nil {
 			return Note{}, err
 		}
-		if err := writeNote(targetFull, in, base); err != nil {
+		// 仅大小写不同时先改名，避免在大小写不敏感的磁盘上写坏或误删
+		if sameFile {
+			if err := os.Rename(full, targetFull); err != nil {
+				return Note{}, err
+			}
+		}
+		if err := writeNote(targetFull, in, newBase); err != nil {
 			return Note{}, err
 		}
-		if err := os.Remove(full); err != nil {
-			return Note{}, err
+		if !sameFile {
+			if err := os.Remove(full); err != nil {
+				return Note{}, err
+			}
 		}
 		return s.GetNote(targetRel)
 	}
 
-	if err := writeNote(full, in, base); err != nil {
+	if err := writeNote(full, in, newBase); err != nil {
 		return Note{}, err
 	}
 	return s.GetNote(rel)

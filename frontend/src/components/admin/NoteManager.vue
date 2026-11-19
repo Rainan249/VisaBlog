@@ -7,7 +7,6 @@ import { renderMarkdown } from "../../lib/markdown";
 const UNTAGGED = "__untagged__";
 
 interface FormState {
-  name: string;
   title: string;
   date: string;
   tags: string;
@@ -63,7 +62,6 @@ function selectTag(tag: string) {
 
 function blankForm(): FormState {
   return {
-    name: "",
     title: "",
     date: new Date().toISOString().slice(0, 10),
     tags: "",
@@ -77,6 +75,24 @@ const tagsArray = computed(() =>
     .map((tag) => tag.trim())
     .filter(Boolean)
 );
+
+/* 标签只能从已有标签里选：下拉框挑选，选中后变成可移除的小标签 */
+const tagPick = ref("");
+const availableTags = computed(() =>
+  tags.value.map(([tag]) => tag).filter((tag) => !tagsArray.value.includes(tag))
+);
+
+function addTag() {
+  const tag = tagPick.value;
+  tagPick.value = "";
+  if (tag && !tagsArray.value.includes(tag)) {
+    form.value.tags = [...tagsArray.value, tag].join(", ");
+  }
+}
+
+function removeTag(tag: string) {
+  form.value.tags = tagsArray.value.filter((item) => item !== tag).join(", ");
+}
 
 /** 与后端一致：保存目录取第一个标签，无标签归入「未分类」 */
 function folderForTag(tag: string): string {
@@ -160,7 +176,6 @@ async function open(note: NoteMeta) {
     const detail = await adminApi.getNote(note.path);
     editingPath.value = detail.path;
     form.value = {
-      name: detail.name,
       title: detail.title,
       date: detail.date,
       tags: detail.tags.join(", "),
@@ -182,7 +197,6 @@ async function save() {
   notice.value = "";
   try {
     const payload = {
-      name: form.value.name || form.value.title,
       title: form.value.title,
       date: form.value.date,
       tags: tagsArray.value,
@@ -341,20 +355,30 @@ onMounted(() => {
       <section class="editor">
         <div class="grid">
           <label>
-            <span>标题</span>
+            <span>标题（同时作为文件名）</span>
             <input v-model="form.title" type="text" placeholder="文章标题" />
           </label>
           <label>
             <span>日期</span>
             <input v-model="form.date" type="date" />
           </label>
-          <label>
-            <span>文件名</span>
-            <input v-model="form.name" type="text" placeholder="留空则用标题" :disabled="!!editingPath" />
-          </label>
-          <label>
-            <span>标签（逗号分隔，第一个作为保存目录）</span>
-            <input v-model="form.tags" type="text" placeholder="学习笔记, Go" />
+          <label class="tags-field">
+            <span>标签（只能选已有的，第一个决定保存目录）</span>
+            <div class="tag-picker">
+              <span v-for="tag in tagsArray" :key="tag" class="tag-chip">
+                {{ tag }}
+                <button
+                  type="button"
+                  class="chip-remove"
+                  title="移除标签"
+                  @click="removeTag(tag)"
+                >×</button>
+              </span>
+              <select v-model="tagPick" @change="addTag">
+                <option value="">+ 选择标签</option>
+                <option v-for="tag in availableTags" :key="tag" :value="tag">{{ tag }}</option>
+              </select>
+            </div>
           </label>
         </div>
 
@@ -650,6 +674,72 @@ input {
 
 input:focus {
   border-color: var(--accent);
+}
+
+select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  outline: none;
+}
+
+select:focus {
+  border-color: var(--accent);
+}
+
+.tags-field {
+  grid-column: 1 / -1;
+}
+
+.tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card-bg);
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.chip-remove {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.chip-remove:hover {
+  opacity: 1;
+}
+
+.tag-picker select {
+  flex: 1;
+  min-width: 120px;
+  height: 28px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
 }
 
 .upload-bar {

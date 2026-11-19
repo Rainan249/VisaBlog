@@ -17,7 +17,7 @@ npm run typecheck  # 只跑 vue-tsc
 管理页由 `src/views/Admin.vue` 提供，数据来自同仓库的 Go 后端（`../backend`）：
 
 - 登录：单用户，bcrypt + JWT HttpOnly Cookie
-- 笔记：按标签浏览 + Markdown 编辑/预览，按首个标签写入 `posts/<标签>/`；可直接粘贴 Obsidian 导出的 Markdown；选中标签后可通过「删除文件夹」连带删除 `posts/<标签>/` 整目录（二次点击确认）
+- 笔记：按标签浏览 + Markdown 编辑/预览，按首个标签写入 `posts/<标签>/<标题>.md`，标签从已有标签下拉选择；可直接粘贴 Obsidian 导出的 Markdown；选中标签后可通过「删除文件夹」连带删除 `posts/<标签>/` 整目录（二次点击确认）
 - 内嵌图片：编辑器内「上传图片 / 上传文件夹」统一保存到 `posts/Picture`（保留原文件名），正文用 `![[文件名]]` 引用
 - 图片：大类/子类分类树 + 单张/多张/文件夹上传，直接写入 `public/gallery/`（相册页共用）；卡片可拖拽调整顺序，也可拖到左侧分类完成移动；左侧「删除文件夹」可连带删除分类内的图片和子分类
 
@@ -48,10 +48,10 @@ api/             Vercel Serverless 函数：QQ 音乐 / CodeTime 代理
 
 ## 内容约定
 
-- 目录按首个标签组织：`posts/<tags[0]>/<文件名>.md`，无标签的笔记放 `未分类/`。
+- 目录按首个标签组织：`posts/<tags[0]>/<标题>.md`，无标签的笔记放 `未分类/`。
 - `posts/` 下任意层级的 `.md` 都会被收录，`.obsidian/` 自动忽略；目录层级不影响 URL。
 - frontmatter 支持 `title`、`date`、`tags`；`tags[0]` 同时作为文章 URL 的分类前缀。
-- 文件名里的 `001-030.`、`1.` 这类编号会自动从 URL 中去除。
+- 文件名就是文章标题：后台新建或修改标题时会同步改名，标签只能从已有标签里选择。
 - 图片用 Obsidian 的 `![[xxx.png]]` 写法即可，构建时会映射到 `/images/`。
 
 ## 实现要点

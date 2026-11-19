@@ -49,8 +49,8 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | GET | `/api/admin/notes?category=` | 指定目录的笔记列表 |
 | GET | `/api/admin/notes/all` | 全部笔记（含标签，后台按标签浏览） |
 | GET | `/api/admin/note?path=` | 笔记详情 |
-| POST | `/api/admin/notes` | 新建笔记（目录取首个标签，不存在会创建） |
-| PUT | `/api/admin/note?path=` | 更新笔记 |
+| POST | `/api/admin/notes` | `{title,date,tags,content}` 新建笔记（文件名=标题，目录取首个标签） |
+| PUT | `/api/admin/note?path=` | 更新笔记（标题变或首个标签变时自动改名/移动） |
 | DELETE | `/api/admin/note?path=` | 删除笔记 |
 | GET | `/api/admin/images?category=` | 图片列表（按 `.gallery-order.json` 排序） |
 | POST | `/api/admin/images?category=` | multipart `files` 多图上传 |

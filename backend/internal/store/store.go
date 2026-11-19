@@ -6,7 +6,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"unicode"
 )
 
 const (
@@ -111,24 +110,4 @@ func isReservedWindowsName(seg string) bool {
 		return true
 	}
 	return false
-}
-
-// Slugify 保留中英文与数字，其余字符折叠为 -。
-func Slugify(s string) string {
-	s = strings.TrimSpace(s)
-	var b strings.Builder
-	dash := false
-	for _, r := range s {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(r)
-			dash = false
-		case r == ' ' || r == '-' || r == '_' || r == '.':
-			if !dash && b.Len() > 0 {
-				b.WriteRune('-')
-				dash = true
-			}
-		}
-	}
-	return strings.Trim(b.String(), "-")
 }

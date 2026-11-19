@@ -37,7 +37,7 @@ func TestNoteRoundTrip(t *testing.T) {
 	if _, err := st.CreateCategory(KindNotes, "", "学习笔记"); err != nil {
 		t.Fatal(err)
 	}
-	created, err := st.CreateNote("", NoteInput{
+	created, err := st.CreateNote(NoteInput{
 		Title:   "Go 入门",
 		Date:    "2026-11-18",
 		Tags:    []string{"学习笔记", "Go"},
@@ -46,7 +46,8 @@ func TestNoteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Path != "学习笔记/Go-入门.md" {
+	// 标题就是文件名（保留空格和中文）
+	if created.Path != "学习笔记/Go 入门.md" {
 		t.Fatalf("路径不符合预期: %s", created.Path)
 	}
 
@@ -65,14 +66,17 @@ func TestNoteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Title != "Go 入门（改）" {
-		t.Fatalf("更新失败: %+v", updated)
+	if updated.Title != "Go 入门（改）" || updated.Path != "学习笔记/Go 入门（改）.md" {
+		t.Fatalf("改标题后文件名应跟着变: %+v", updated)
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "学习笔记", "Go 入门.md")); !os.IsNotExist(err) {
+		t.Fatal("改名后旧文件应被删除")
 	}
 
-	if err := st.DeleteNote(created.Path); err != nil {
+	if err := st.DeleteNote(updated.Path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "notes", "学习笔记", "Go-入门.md")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "notes", "学习笔记", "Go 入门（改）.md")); !os.IsNotExist(err) {
 		t.Fatal("删除后文件仍存在")
 	}
 }
@@ -108,7 +112,7 @@ func TestListAllNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 目录由首个标签决定，A 落在 学习笔记/
-	if _, err := st.CreateNote("a", NoteInput{
+	if _, err := st.CreateNote(NoteInput{
 		Title: "A", Date: "2026-09-01", Tags: []string{"学习笔记"},
 	}); err != nil {
 		t.Fatal(err)
@@ -122,7 +126,7 @@ func TestListAllNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 无标签的 C 归入 未分类/
-	if _, err := st.CreateNote("c", NoteInput{
+	if _, err := st.CreateNote(NoteInput{
 		Title: "C", Date: "2026-09-03",
 	}); err != nil {
 		t.Fatal(err)
@@ -155,7 +159,7 @@ func TestListAllNotes(t *testing.T) {
 	if notes[0].Tags == nil || len(notes[0].Tags) != 0 {
 		t.Fatalf("无标签笔记的 Tags 应为空数组而不是 nil: %#v", notes[0].Tags)
 	}
-	if notes[0].Path != "未分类/c.md" {
+	if notes[0].Path != "未分类/C.md" {
 		t.Fatalf("无标签笔记应归入 未分类/: %s", notes[0].Path)
 	}
 }
@@ -166,7 +170,7 @@ func TestDeleteCategoryForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateNote("a", NoteInput{
+	if _, err := st.CreateNote(NoteInput{
 		Title: "A", Date: "2026-01-01", Tags: []string{"临时目录"},
 	}); err != nil {
 		t.Fatal(err)
@@ -216,7 +220,7 @@ func TestNoteDirectoryFollowsTags(t *testing.T) {
 	}
 
 	// 标签目录不存在时自动创建
-	created, err := st.CreateNote("第一篇", NoteInput{
+	created, err := st.CreateNote(NoteInput{
 		Title: "第一篇", Date: "2026-01-01", Tags: []string{"新标签", "其他"},
 	})
 	if err != nil {
