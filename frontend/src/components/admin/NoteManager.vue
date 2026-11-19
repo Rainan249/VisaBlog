@@ -342,6 +342,71 @@ async function deleteFolder() {
   }
 }
 
+/* 拖拽文章到左侧文件夹：改首个标签，文件随之移动到该目录 */
+const draggingNote = ref<NoteMeta | null>(null);
+const dropTarget = ref("");
+
+function startNoteDrag(event: DragEvent, note: NoteMeta) {
+  draggingNote.value = note;
+  event.dataTransfer?.setData("text/plain", note.path);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+}
+
+function endNoteDrag() {
+  draggingNote.value = null;
+  dropTarget.value = "";
+}
+
+function onTagDragOver(event: DragEvent, key: string) {
+  if (!draggingNote.value) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  dropTarget.value = key;
+}
+
+function onTagDragLeave(key: string) {
+  if (dropTarget.value === key) dropTarget.value = "";
+}
+
+function onTagDrop(event: DragEvent, tag: string) {
+  event.preventDefault();
+  const note = draggingNote.value;
+  endNoteDrag();
+  if (!note) return;
+  moveNoteTo(note, tag);
+}
+
+async function moveNoteTo(note: NoteMeta, tag: string) {
+  const nextTags =
+    tag === UNTAGGED ? [] : [tag, ...note.tags.slice(1).filter((item) => item !== tag)];
+  if (
+    note.tags.length === nextTags.length &&
+    note.tags.every((item, index) => item === nextTags[index])
+  ) {
+    return;
+  }
+
+  error.value = "";
+  notice.value = "";
+  try {
+    const detail = await adminApi.getNote(note.path);
+    const updated = await adminApi.updateNote(note.path, {
+      title: detail.title,
+      date: detail.date,
+      tags: nextTags,
+      content: detail.content,
+    });
+    if (editingPath.value === note.path) {
+      editingPath.value = updated.path;
+      form.value.tags = updated.tags.join(", ");
+    }
+    await load();
+    notice.value = tag === UNTAGGED ? "已移动到 未分类" : `已移动到 ${tag}`;
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
+}
+
 async function togglePreview() {
   showPreview.value = !showPreview.value;
   if (showPreview.value) {
@@ -405,7 +470,15 @@ onMounted(() => {
             @click.stop="toggleFolderMenu(ROOT_MENU, $event)"
           >⋯</button>
         </div>
-        <div v-for="[tag, count] in tags" :key="tag" class="tag-row">
+        <div
+          v-for="[tag, count] in tags"
+          :key="tag"
+          class="tag-row"
+          :class="{ 'drop-target': dropTarget === tag }"
+          @dragover="onTagDragOver($event, tag)"
+          @dragleave="onTagDragLeave(tag)"
+          @drop="onTagDrop($event, tag)"
+        >
           <button
             class="tag-item"
             :class="{ active: activeTag === tag }"
@@ -422,7 +495,15 @@ onMounted(() => {
             @click.stop="toggleFolderMenu(tag, $event)"
           >⋯</button>
         </div>
-        <div v-for="name in folderOnly" :key="name" class="tag-row">
+        <div
+          v-for="name in folderOnly"
+          :key="name"
+          class="tag-row"
+          :class="{ 'drop-target': dropTarget === name }"
+          @dragover="onTagDragOver($event, name)"
+          @dragleave="onTagDragLeave(name)"
+          @drop="onTagDrop($event, name)"
+        >
           <button
             class="tag-item"
             :class="{ active: activeTag === name }"
@@ -438,7 +519,14 @@ onMounted(() => {
             @click.stop="toggleFolderMenu(name, $event)"
           >⋯</button>
         </div>
-        <div v-if="untaggedCount > 0" class="tag-row">
+        <div
+          v-if="untaggedCount > 0"
+          class="tag-row"
+          :class="{ 'drop-target': dropTarget === UNTAGGED }"
+          @dragover="onTagDragOver($event, UNTAGGED)"
+          @dragleave="onTagDragLeave(UNTAGGED)"
+          @drop="onTagDrop($event, UNTAGGED)"
+        >
           <button
             class="tag-item"
             :class="{ active: activeTag === UNTAGGED }"
@@ -465,7 +553,10 @@ onMounted(() => {
           v-for="note in filteredNotes"
           :key="note.path"
           class="note-item"
-          :class="{ active: editingPath === note.path }"
+          :class="{ active: editingPath === note.path, dragging: draggingNote?.path === note.path }"
+          draggable="true"
+          @dragstart="startNoteDrag($event, note)"
+          @dragend="endNoteDrag"
           @click="open(note)"
         >
           <span class="note-title">{{ note.title }}</span>
@@ -804,6 +895,21 @@ h2 {
 .note-item.active {
   background: rgba(var(--accent-rgb), 0.1);
   border-color: rgba(var(--accent-rgb), 0.25);
+}
+
+.note-item[draggable="true"] {
+  cursor: grab;
+}
+
+.note-item.dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.tag-row.drop-target {
+  border-radius: 7px;
+  outline: 1px dashed var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
 }
 
 .note-title {
