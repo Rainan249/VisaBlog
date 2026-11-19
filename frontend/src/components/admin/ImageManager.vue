@@ -277,13 +277,26 @@ figcaption {
   font-size: 0.74rem;
 }
 
+.card-actions .mini {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+}
+
 .mini:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.mini.danger:hover {
+.mini.danger {
   border-color: #e5484d;
-  color: #e5484d;
+  background: #e5484d;
+  color: #fff;
+}
+
+.mini.danger:hover {
+  border-color: #c93a3f;
+  background: #c93a3f;
+  color: #fff;
 }
 </style>
