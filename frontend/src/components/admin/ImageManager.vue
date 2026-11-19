@@ -15,8 +15,9 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const folderInput = ref<HTMLInputElement | null>(null);
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
-async function load() {
-  loading.value = true;
+/** silent=true 时不显示「加载中」，避免增删后整块网格闪一下 */
+async function load(silent = false) {
+  if (!silent) loading.value = true;
   error.value = "";
   try {
     const { images: list } = await adminApi.listImages(props.category);
@@ -24,7 +25,7 @@ async function load() {
   } catch (err) {
     error.value = (err as Error).message;
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
 }
 
@@ -59,7 +60,7 @@ async function onFiles(event: Event) {
     const { images: uploaded } = await adminApi.uploadImages(props.category, files);
     const ignored = selected.length - files.length;
     notice.value = `已上传 ${uploaded.length} 张` + (ignored ? `，忽略 ${ignored} 个非图片文件` : "");
-    await load();
+    await load(true);
     emit("changed");
   } catch (err) {
     error.value = (err as Error).message;
@@ -112,7 +113,7 @@ async function moveTo(category: string) {
   try {
     await adminApi.moveImage(path, category);
     notice.value = `已移动到 ${category}`;
-    await load();
+    await load(true);
     emit("changed");
   } catch (err) {
     error.value = (err as Error).message;
@@ -141,8 +142,10 @@ async function remove(image: ImageItem) {
   resetConfirm();
   try {
     await adminApi.deleteImage(image.path);
-    await load();
+    // 先从列表移除，再静默同步，避免整块网格闪一下
+    images.value = images.value.filter((item) => item.path !== image.path);
     emit("changed");
+    await load(true);
   } catch (err) {
     error.value = (err as Error).message;
   }
@@ -179,7 +182,7 @@ onMounted(() => {
         <span class="count">{{ images.length }} 张</span>
       </div>
       <div class="actions">
-        <button class="btn" @click="load">刷新</button>
+        <button class="btn" @click="load()">刷新</button>
         <button class="btn primary" :disabled="uploading || !category" @click="pick">
           {{ uploading ? "上传中…" : "上传图片" }}
         </button>
