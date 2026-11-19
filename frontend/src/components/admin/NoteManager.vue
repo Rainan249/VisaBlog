@@ -91,6 +91,49 @@ function folderForTag(tag: string): string {
 const saveDir = computed(() => folderForTag(tagsArray.value[0] ?? ""));
 const saveHint = computed(() => `新笔记将保存到 posts/${saveDir.value}`);
 
+/* 文章内嵌图片：保存到 posts/Picture，保留原文件名供 ![[文件名]] 引用 */
+const imageInput = ref<HTMLInputElement | null>(null);
+const folderInput = ref<HTMLInputElement | null>(null);
+const uploading = ref(false);
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+
+function pickImages() {
+  imageInput.value?.click();
+}
+
+function pickFolder() {
+  folderInput.value?.click();
+}
+
+async function uploadImages(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const selected = [...(input.files ?? [])];
+  input.value = "";
+  if (selected.length === 0) return;
+
+  const images = selected.filter((file) => IMAGE_RE.test(file.name));
+  if (images.length === 0) {
+    error.value = "没有找到图片文件";
+    return;
+  }
+
+  uploading.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const { saved, skipped } = await adminApi.uploadNoteImages(images);
+    const ignored = selected.length - images.length;
+    notice.value =
+      `已上传 ${saved.length} 张图片到 posts/Picture` +
+      (skipped.length ? `，${skipped.length} 张同名已跳过` : "") +
+      (ignored ? `，忽略 ${ignored} 个非图片文件` : "");
+  } catch (err) {
+    error.value = (err as Error).message;
+  } finally {
+    uploading.value = false;
+  }
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
@@ -180,7 +223,13 @@ async function togglePreview() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  // 文件夹选择是非标准属性，只能在运行时设置
+  if (folderInput.value) {
+    (folderInput.value as HTMLInputElement & { webkitdirectory: boolean }).webkitdirectory = true;
+  }
+});
 </script>
 
 <template>
@@ -271,6 +320,18 @@ onMounted(load);
           </label>
         </div>
 
+        <div class="upload-bar">
+          <span class="upload-hint">正文图片保存到 posts/Picture，用 ![[图片名.png]] 引用</span>
+          <div class="upload-actions">
+            <button class="btn" :disabled="uploading" @click="pickImages">
+              {{ uploading ? "上传中…" : "上传图片" }}
+            </button>
+            <button class="btn" :disabled="uploading" @click="pickFolder">上传文件夹</button>
+          </div>
+          <input ref="imageInput" type="file" accept="image/*" multiple hidden @change="uploadImages" />
+          <input ref="folderInput" type="file" multiple hidden @change="uploadImages" />
+        </div>
+
         <div class="editor-tabs">
           <button class="tab" :class="{ active: !showPreview }" @click="showPreview = false">编辑</button>
           <button class="tab" :class="{ active: showPreview }" @click="togglePreview">预览</button>
@@ -281,7 +342,7 @@ onMounted(load);
           v-if="!showPreview"
           v-model="form.content"
           class="content-input"
-          placeholder="正文支持 Markdown / Obsidian 语法，图片用 ![alt](/uploads/...)"
+          placeholder="正文支持 Markdown / Obsidian 语法；图片先点上方上传，再用 ![[图片名.png]] 引用"
         ></textarea>
         <div v-else class="preview post-content" v-html="previewHtml"></div>
 
@@ -537,6 +598,27 @@ input {
 
 input:focus {
   border-color: var(--accent);
+}
+
+.upload-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.upload-hint {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.upload-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
 }
 
 .editor-tabs {

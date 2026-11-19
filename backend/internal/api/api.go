@@ -43,6 +43,7 @@ func New(cfg config.Config, st *store.Store, am *auth.Manager) http.Handler {
 	mux.Handle("DELETE /api/admin/note", protected(s.handleDeleteNote))
 	mux.Handle("GET /api/admin/images", protected(s.handleListImages))
 	mux.Handle("POST /api/admin/images", protected(s.handleUploadImages))
+	mux.Handle("POST /api/admin/note-images", protected(s.handleUploadNoteImages))
 	mux.Handle("DELETE /api/admin/image", protected(s.handleDeleteImage))
 	mux.Handle("GET /api/admin/feedback", protected(s.handleListFeedback))
 	mux.Handle("DELETE /api/admin/feedback", protected(s.handleDeleteFeedback))

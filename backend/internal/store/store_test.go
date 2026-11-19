@@ -1,6 +1,10 @@
 package store
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"mime/multipart"
 	"os"
 	"path/filepath"
 	"testing"
@@ -187,6 +191,56 @@ func TestNoteDirectoryFollowsTags(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "notes", "另一个", "第一篇.md")); err != nil {
 		t.Fatal("新目录的文件应存在")
+	}
+}
+
+func TestSaveNoteImagesPreservesNames(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	makeFiles := func(name string) []*multipart.FileHeader {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		part, err := mw.CreateFormFile("files", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(part, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+			t.Fatal(err)
+		}
+		if err := mw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		form, err := multipart.NewReader(&buf, mw.Boundary()).ReadForm(1 << 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { form.RemoveAll() })
+		return form.File["files"]
+	}
+
+	name := "Pasted image 20260101.png"
+	saved, skipped, err := st.SaveNoteImages(makeFiles(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved) != 1 || saved[0] != name || len(skipped) != 0 {
+		t.Fatalf("应保留原文件名: saved=%v skipped=%v", saved, skipped)
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "Picture", name)); err != nil {
+		t.Fatalf("图片应保存到 posts/Picture: %v", err)
+	}
+
+	// 同名文件再次上传应跳过，避免 ![[文件名]] 指向 -1 副本
+	saved, skipped, err = st.SaveNoteImages(makeFiles(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved) != 0 || len(skipped) != 1 || skipped[0] != name {
+		t.Fatalf("同名文件应跳过: saved=%v skipped=%v", saved, skipped)
 	}
 }
 

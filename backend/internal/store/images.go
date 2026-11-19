@@ -143,6 +143,81 @@ func mediaURL(rel string) string {
 	return u.EscapedPath()
 }
 
+// noteAttachmentsDir 是 Obsidian 附件目录（相对 posts/），文章按文件名引用其中的图片。
+const noteAttachmentsDir = "Picture"
+
+// SaveNoteImages 把正文引用的图片保存到 posts/Picture，保留原文件名。
+// 同名文件视为已存在并跳过，避免重复上传生成 -1 副本导致 ![[文件名]] 失效。
+func (s *Store) SaveNoteImages(files []*multipart.FileHeader) (saved, skipped []string, err error) {
+	dir := filepath.Join(s.NotesDir, noteAttachmentsDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, nil, err
+	}
+	saved = make([]string, 0, len(files))
+	skipped = make([]string, 0)
+
+	for _, header := range files {
+		name, err := safeAttachmentName(header.Filename)
+		if err != nil {
+			return saved, skipped, err
+		}
+		full := filepath.Join(dir, name)
+		if _, statErr := os.Stat(full); statErr == nil {
+			skipped = append(skipped, name)
+			continue
+		}
+
+		src, err := header.Open()
+		if err != nil {
+			return saved, skipped, err
+		}
+		head := make([]byte, 512)
+		n, _ := io.ReadFull(src, head)
+		if !looksLikeImage(head[:n]) {
+			src.Close()
+			return saved, skipped, errors.New("只允许上传图片：" + name)
+		}
+		if _, err := src.Seek(0, io.SeekStart); err != nil {
+			src.Close()
+			return saved, skipped, err
+		}
+
+		dst, err := os.Create(full)
+		if err != nil {
+			src.Close()
+			return saved, skipped, err
+		}
+		if _, err := io.Copy(dst, src); err != nil {
+			dst.Close()
+			src.Close()
+			return saved, skipped, err
+		}
+		dst.Close()
+		src.Close()
+		saved = append(saved, name)
+	}
+	return saved, skipped, nil
+}
+
+// safeAttachmentName 保留 Obsidian 原文件名（空格、大小写、中文），只做安全校验。
+func safeAttachmentName(name string) (string, error) {
+	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	if name == "" || name == "." || name == ".." {
+		return "", ErrInvalidPath
+	}
+	if strings.ContainsAny(name, `<>:"|?*`+"\x00") || strings.HasSuffix(name, " ") || strings.HasSuffix(name, ".") {
+		return "", ErrInvalidPath
+	}
+	if isReservedWindowsName(name) {
+		return "", ErrInvalidPath
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	if !allowedImageExt[ext] {
+		return "", errors.New("不支持的图片格式：" + ext)
+	}
+	return name, nil
+}
+
 func safeUploadName(name string) (string, error) {
 	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
 	if name == "" || name == "." || name == ".." {

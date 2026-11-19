@@ -54,6 +54,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | DELETE | `/api/admin/note?path=` | 删除笔记 |
 | GET | `/api/admin/images?category=` | 图片列表 |
 | POST | `/api/admin/images?category=` | multipart `files` 多图上传 |
+| POST | `/api/admin/note-images` | multipart `files`，文章内嵌图片存到 `posts/Picture`（保留原文件名） |
 | DELETE | `/api/admin/image?path=` | 删除图片 |
 | POST | `/api/feedback` | 公开接口，提交意见反馈 |
 | GET | `/api/admin/feedback` | 意见列表 |

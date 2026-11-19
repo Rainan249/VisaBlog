@@ -141,8 +141,18 @@ function ensureKatex(): Promise<void> {
 
 function preprocessObsidianImages(content: string): string {
   return content.replace(
-    /!\[\[([^\]]+\.(png|jpg|jpeg|gif|svg|webp|bmp))\]\]/gi,
-    (_match, filename) => `![${filename}](${encodeURI(filename)})`
+    /!\[\[([^\]|]+?\.(?:png|jpe?g|gif|svg|webp|bmp))(?:\|([^\]|]+))?\]\]/gi,
+    (_match, filename: string, alias?: string) => {
+      const src = encodeURI(filename);
+      const size = alias?.trim().match(/^(\d+)(?:x(\d+))?$/);
+      if (!size) {
+        // `![[图.png|说明]]`：把 | 后面的文字当作 alt
+        const alt = alias?.trim() || filename;
+        return `![${alt}](${src})`;
+      }
+      const height = size[2] ? ` height="${size[2]}"` : "";
+      return `<img src="${src}" alt="${filename}" width="${size[1]}"${height}>`;
+    }
   );
 }
 

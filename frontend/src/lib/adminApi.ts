@@ -152,6 +152,16 @@ export const adminApi = {
     return request<{ status: string }>(`/note${query({ path })}`, { method: "DELETE" });
   },
 
+  /** 文章内嵌图片：保存到 posts/Picture，保留原文件名 */
+  uploadNoteImages(files: File[]) {
+    const body = new FormData();
+    files.forEach((file) => body.append("files", file));
+    return request<{ saved: string[]; skipped: string[] }>("/note-images", {
+      method: "POST",
+      body,
+    });
+  },
+
   listImages(category: string) {
     return request<{ images: ImageItem[] }>(`/images${query({ category })}`);
   },

@@ -180,6 +180,28 @@ func (s *Server) handleUploadImages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"images": images})
 }
 
+func (s *Server) handleUploadNoteImages(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "上传内容过大或格式错误")
+		return
+	}
+	files := r.MultipartForm.File["files"]
+	if len(files) == 0 {
+		files = r.MultipartForm.File["file"]
+	}
+	if len(files) == 0 {
+		writeError(w, http.StatusBadRequest, "没有选择文件")
+		return
+	}
+	saved, skipped, err := s.store.SaveNoteImages(files)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"saved": saved, "skipped": skipped})
+}
+
 func (s *Server) handleDeleteImage(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteImage(r.URL.Query().Get("path")); err != nil {
 		fail(w, err)
