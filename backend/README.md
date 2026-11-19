@@ -44,7 +44,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | GET | `/api/admin/me` | 当前登录用户 |
 | GET | `/api/admin/tree?kind=notes\|images` | 分类树（图片节点带 `count`，含子分类图片总数） |
 | POST | `/api/admin/categories` | `{kind,parent,name}` |
-| PATCH | `/api/admin/categories` | `{kind,path,name}` |
+| PATCH | `/api/admin/categories` | `{kind,path,name}`；文章目录改名会同步改写其中的标签 |
 | DELETE | `/api/admin/categories?kind=&path=` | 默认仅空目录可删；加 `force=1` 连同图片/文章/子分类一起删除（`posts/Picture` 除外） |
 | GET | `/api/admin/notes?category=` | 指定目录的笔记列表 |
 | GET | `/api/admin/notes/all` | 全部笔记（含标签，后台按标签浏览） |

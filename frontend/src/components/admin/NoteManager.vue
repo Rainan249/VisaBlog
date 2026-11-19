@@ -14,6 +14,8 @@ interface FormState {
 }
 
 const notes = ref<NoteMeta[]>([]);
+/** posts 下实际存在的文章目录名（侧边栏标签是否有对应文件夹） */
+const noteFolders = ref<Set<string>>(new Set());
 const loading = ref(false);
 const saving = ref(false);
 const error = ref("");
@@ -56,8 +58,8 @@ const heading = computed(() => {
 });
 
 function selectTag(tag: string) {
+  closeFolderMenu();
   activeTag.value = activeTag.value === tag ? "" : tag;
-  resetFolderConfirm();
 }
 
 function blankForm(): FormState {
@@ -153,8 +155,15 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const { notes: list } = await adminApi.allNotes();
-    notes.value = list;
+    const [noteRes, treeRes] = await Promise.allSettled([
+      adminApi.allNotes(),
+      adminApi.tree("notes"),
+    ]);
+    if (noteRes.status === "rejected") throw noteRes.reason;
+    notes.value = noteRes.value.notes;
+    if (treeRes.status === "fulfilled") {
+      noteFolders.value = new Set(treeRes.value.tree.map((node) => node.name));
+    }
   } catch (err) {
     error.value = (err as Error).message;
   } finally {
@@ -227,35 +236,71 @@ async function remove(note?: NoteMeta) {
   }
 }
 
-/* 删除文件夹：按当前选中的标签删除 posts/<标签目录> 整个文件夹 */
-const confirmingFolder = ref(false);
-let folderConfirmTimer = 0;
+/* 每个文件夹右侧「⋯」菜单：重命名 / 删除 */
+const menuTag = ref("");
+const menuConfirm = ref(false);
+const menuStyle = ref({ top: "0px", left: "0px" });
 
-const folderToDelete = computed(() => {
-  if (activeTag.value === UNTAGGED) return "未分类";
-  return activeTag.value ? folderForTag(activeTag.value) : "";
-});
+function folderOf(tag: string) {
+  return tag === UNTAGGED ? "未分类" : folderForTag(tag);
+}
 
-function resetFolderConfirm() {
-  window.clearTimeout(folderConfirmTimer);
-  confirmingFolder.value = false;
+function hasFolder(tag: string) {
+  return noteFolders.value.has(folderOf(tag));
+}
+
+function toggleFolderMenu(tag: string, event: MouseEvent) {
+  if (menuTag.value === tag) {
+    closeFolderMenu();
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  menuStyle.value = {
+    top: `${rect.bottom + 4}px`,
+    left: `${Math.max(8, rect.right - 150)}px`,
+  };
+  menuTag.value = tag;
+  menuConfirm.value = false;
+}
+
+function closeFolderMenu() {
+  menuTag.value = "";
+  menuConfirm.value = false;
+}
+
+async function renameFolder() {
+  const tag = menuTag.value;
+  const oldDir = folderOf(tag);
+  closeFolderMenu();
+  const input = window.prompt(`重命名文件夹「${oldDir}」：`, oldDir)?.trim();
+  if (!input || input === oldDir) return;
+  error.value = "";
+  notice.value = "";
+  try {
+    await adminApi.renameCategory("notes", oldDir, input);
+    if (activeTag.value === tag) activeTag.value = input;
+    await load();
+    notice.value = `文件夹已重命名为 ${input}`;
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
 }
 
 async function deleteFolder() {
-  const dir = folderToDelete.value;
-  if (!dir) return;
-  if (!confirmingFolder.value) {
-    confirmingFolder.value = true;
-    window.clearTimeout(folderConfirmTimer);
-    folderConfirmTimer = window.setTimeout(resetFolderConfirm, 5000);
+  const tag = menuTag.value;
+  if (!tag) return;
+  if (!menuConfirm.value) {
+    menuConfirm.value = true;
     return;
   }
-  resetFolderConfirm();
+  const dir = folderOf(tag);
+  closeFolderMenu();
   error.value = "";
   notice.value = "";
   try {
     await adminApi.deleteCategory("notes", dir, true);
     if (editingPath.value?.startsWith(`${dir}/`)) newNote();
+    if (activeTag.value === tag) activeTag.value = "";
     await load();
     notice.value = `已删除文件夹 posts/${dir}`;
   } catch (err) {
@@ -288,21 +333,20 @@ onMounted(() => {
       </div>
       <div class="actions">
         <button class="btn" @click="load">刷新</button>
-        <button
-          v-if="folderToDelete"
-          class="btn danger"
-          :class="{ confirming: confirmingFolder }"
-          :title="`删除 posts/${folderToDelete} 及其中所有文章`"
-          @click="deleteFolder"
-        >
-          {{ confirmingFolder ? "确认删除？" : "删除文件夹" }}
-        </button>
         <button class="btn primary" @click="newNote">+ 新建笔记</button>
       </div>
     </div>
 
     <p v-if="error" class="alert error">{{ error }}</p>
     <p v-else-if="notice" class="alert ok">{{ notice }}</p>
+
+    <div v-if="menuTag" class="menu-backdrop" @click="closeFolderMenu"></div>
+    <div v-if="menuTag" class="folder-menu" :style="menuStyle">
+      <button class="menu-item" @click="renameFolder">重命名文件夹</button>
+      <button class="menu-item danger" @click="deleteFolder">
+        {{ menuConfirm ? "确认删除？" : "删除文件夹" }}
+      </button>
+    </div>
 
     <div class="note-layout">
       <aside class="tag-list">
@@ -314,25 +358,40 @@ onMounted(() => {
           <span class="tag-name">全部</span>
           <span class="tag-count">{{ notes.length }}</span>
         </button>
-        <button
-          v-for="[tag, count] in tags"
-          :key="tag"
-          class="tag-item"
-          :class="{ active: activeTag === tag }"
-          @click="selectTag(tag)"
-        >
-          <span class="tag-name">{{ tag }}</span>
-          <span class="tag-count">{{ count }}</span>
-        </button>
-        <button
-          v-if="untaggedCount > 0"
-          class="tag-item"
-          :class="{ active: activeTag === UNTAGGED }"
-          @click="activeTag = UNTAGGED"
-        >
-          <span class="tag-name">未打标签</span>
-          <span class="tag-count">{{ untaggedCount }}</span>
-        </button>
+        <div v-for="[tag, count] in tags" :key="tag" class="tag-row">
+          <button
+            class="tag-item"
+            :class="{ active: activeTag === tag }"
+            @click="selectTag(tag)"
+          >
+            <span class="tag-name">{{ tag }}</span>
+            <span class="tag-count">{{ count }}</span>
+          </button>
+          <button
+            v-if="hasFolder(tag)"
+            class="tag-more"
+            type="button"
+            title="文件夹操作"
+            @click.stop="toggleFolderMenu(tag, $event)"
+          >⋯</button>
+        </div>
+        <div v-if="untaggedCount > 0" class="tag-row">
+          <button
+            class="tag-item"
+            :class="{ active: activeTag === UNTAGGED }"
+            @click="selectTag(UNTAGGED)"
+          >
+            <span class="tag-name">未打标签</span>
+            <span class="tag-count">{{ untaggedCount }}</span>
+          </button>
+          <button
+            v-if="hasFolder(UNTAGGED)"
+            class="tag-more"
+            type="button"
+            title="文件夹操作"
+            @click.stop="toggleFolderMenu(UNTAGGED, $event)"
+          >⋯</button>
+        </div>
         <p v-if="tags.length === 0" class="hint">还没有标签</p>
       </aside>
 
@@ -496,19 +555,6 @@ h2 {
   color: #e5484d;
 }
 
-.btn.danger.confirming {
-  border-color: #8f1d21;
-  background: #8f1d21;
-  color: #fff;
-  animation: confirm-pulse 1s ease-in-out infinite;
-}
-
-@keyframes confirm-pulse {
-  50% {
-    opacity: 0.72;
-  }
-}
-
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -571,6 +617,87 @@ h2 {
   background: rgba(var(--accent-rgb), 0.12);
   border-color: rgba(var(--accent-rgb), 0.28);
   color: var(--accent);
+}
+
+.tag-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tag-row .tag-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-more {
+  flex-shrink: 0;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.tag-row:hover .tag-more,
+.tag-more:focus-visible {
+  opacity: 1;
+}
+
+.tag-more:hover,
+.tag-more:focus-visible {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.folder-menu {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.menu-item {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent);
+}
+
+.menu-item.danger {
+  color: #e5484d;
+}
+
+.menu-item.danger:hover {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
 }
 
 .tag-name {

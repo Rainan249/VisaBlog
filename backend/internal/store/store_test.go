@@ -164,6 +164,37 @@ func TestListAllNotes(t *testing.T) {
 	}
 }
 
+func TestRenameNoteFolderSyncsTags(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote(NoteInput{
+		Title: "文章", Date: "2026-01-01", Tags: []string{"旧标签", "其他"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	node, err := st.RenameCategory(KindNotes, "旧标签", "新标签")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node.Path != "新标签" {
+		t.Fatalf("改名结果错误: %+v", node)
+	}
+	got, err := st.GetNote("新标签/文章.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Tags) != 2 || got.Tags[0] != "新标签" || got.Tags[1] != "其他" {
+		t.Fatalf("标签应同步改名: %+v", got.Tags)
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "旧标签")); !os.IsNotExist(err) {
+		t.Fatal("旧目录应不存在")
+	}
+}
+
 func TestDeleteCategoryForce(t *testing.T) {
 	root := t.TempDir()
 	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))

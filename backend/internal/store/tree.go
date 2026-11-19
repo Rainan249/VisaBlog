@@ -1,6 +1,7 @@
 package store
 
 import (
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -98,10 +99,13 @@ func (s *Store) CreateCategory(kind, parent, name string) (*Node, error) {
 	return &Node{Name: name, Path: rel, Children: []*Node{}}, nil
 }
 
-// RenameCategory 只改最后一级目录名。
+// RenameCategory 只改最后一级目录名；文章目录改名时会同步改写其中的标签。
 func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 	newName = strings.TrimSpace(newName)
-	if newName == "" || strings.ContainsAny(newName, `/\`) {
+	if newName == "" || strings.ContainsAny(newName, `<>:"|?*\`) {
+		return nil, ErrInvalidPath
+	}
+	if clean, err := SanitizeRel(newName); err != nil || strings.Contains(clean, "/") {
 		return nil, ErrInvalidPath
 	}
 	src, err := s.resolve(kind, rel)
@@ -114,13 +118,58 @@ func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(dst); err == nil {
-		return nil, ErrExists
+	if stat, err := os.Stat(dst); err == nil {
+		// 仅大小写不同时是同一个目录，继续改名而不是报冲突
+		sameDir := false
+		if cur, curErr := os.Stat(src); curErr == nil && os.SameFile(stat, cur) {
+			sameDir = true
+		}
+		if !sameDir {
+			return nil, ErrExists
+		}
 	}
 	if err := os.Rename(src, dst); err != nil {
 		return nil, err
 	}
+	if kind == KindNotes {
+		if err := s.rewriteTags(dst, path.Base(rel), newName); err != nil {
+			return nil, err
+		}
+	}
 	return &Node{Name: newName, Path: newRel, Children: []*Node{}}, nil
+}
+
+// rewriteTags 把目录内笔记的旧标签改成新标签，保证侧边栏标签和目录名一致。
+func (s *Store) rewriteTags(dir, oldTag, newTag string) error {
+	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+			return nil
+		}
+		rel, err := filepath.Rel(s.NotesDir, p)
+		if err != nil {
+			return err
+		}
+		note, err := s.GetNote(filepath.ToSlash(rel))
+		if err != nil {
+			return err
+		}
+		changed := false
+		tags := append([]string(nil), note.Tags...)
+		for i, tag := range tags {
+			if tag == oldTag {
+				tags[i] = newTag
+				changed = true
+			}
+		}
+		if !changed {
+			return nil
+		}
+		base := strings.TrimSuffix(filepath.Base(p), ".md")
+		return writeNote(p, NoteInput{Title: note.Title, Date: note.Date, Tags: tags, Content: note.Content}, base)
+	})
 }
 
 // DeleteCategory 删除分类目录；force 为 true 时连同目录内的文件和子分类一起删除。
