@@ -5,7 +5,7 @@
 ```
 VisaBlog/
 ├─ frontend/   Vue 3 + TypeScript + Vite 站点（含 /admin 管理页）
-└─ backend/   Go 单用户后台：登录、笔记/图片分类树与上传
+└─ backend/   Go 单用户后台：登录、笔记按标签管理、图片分类上传
 ```
 
 ## 一键启动（推荐）
@@ -73,7 +73,7 @@ AUTH_DISABLED=true
 | 后台上传图片 | `frontend/public/uploads/<分类路径>/` |
 | 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
 
-分类层级就是目录层级，后台里可以直接新建/重命名/删除分类。
+后台的笔记按 frontmatter 标签归类浏览，不再展示目录树；新建笔记保存到 `posts/` 根目录，分类由标签决定。图片仍按目录上传、新建/重命名/删除分类。
 
 ## 部署
 

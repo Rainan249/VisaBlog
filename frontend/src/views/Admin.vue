@@ -17,16 +17,13 @@ const loginError = ref("");
 const loggingIn = ref(false);
 
 const tab = ref<"notes" | "images" | "feedback">("notes");
-const treeNotes = ref<TreeNode[]>([]);
+// 只有图片按目录管理（上传要选目录）；笔记在 NoteManager 里按标签浏览
 const treeImages = ref<TreeNode[]>([]);
-const selectedNotes = ref("");
 const selectedImages = ref("");
 const treeError = ref("");
 
-const tree = computed(() => (tab.value === "notes" ? treeNotes.value : treeImages.value));
-const selected = computed(() =>
-  tab.value === "notes" ? selectedNotes.value : selectedImages.value
-);
+const tree = computed(() => treeImages.value);
+const selected = computed(() => selectedImages.value);
 
 async function checkAuth() {
   try {
@@ -64,34 +61,28 @@ async function logout() {
   await adminApi.logout().catch(() => undefined);
   status.value = "out";
   user.value = "";
-  treeNotes.value = [];
   treeImages.value = [];
 }
 
 async function loadTrees() {
   treeError.value = "";
   try {
-    const [notes, images] = await Promise.all([
-      adminApi.tree("notes"),
-      adminApi.tree("images"),
-    ]);
-    treeNotes.value = notes.tree;
-    treeImages.value = images.tree;
+    const { tree: nodes } = await adminApi.tree("images");
+    treeImages.value = nodes;
   } catch (err) {
     treeError.value = (err as Error).message;
   }
 }
 
 function select(path: string) {
-  if (tab.value === "notes") selectedNotes.value = path;
-  else selectedImages.value = path;
+  selectedImages.value = path;
 }
 
 async function createCategory() {
   const name = prompt(`在「${selected.value || "根目录"}」下新建分类名称：`)?.trim();
   if (!name) return;
   try {
-    await adminApi.createCategory(tab.value, selected.value, name);
+    await adminApi.createCategory("images", selected.value, name);
     await loadTrees();
     select(selected.value ? `${selected.value}/${name}` : name);
   } catch (err) {
@@ -105,7 +96,7 @@ async function renameCategory() {
   const name = prompt("新的分类名称：", current)?.trim();
   if (!name || name === current) return;
   try {
-    await adminApi.renameCategory(tab.value, selected.value, name);
+    await adminApi.renameCategory("images", selected.value, name);
     const parent = selected.value.split("/").slice(0, -1).join("/");
     await loadTrees();
     select(parent ? `${parent}/${name}` : name);
@@ -118,7 +109,7 @@ async function deleteCategory() {
   if (!selected.value) return;
   if (!confirm(`确定删除分类「${selected.value}」？分类必须为空。`)) return;
   try {
-    await adminApi.deleteCategory(tab.value, selected.value);
+    await adminApi.deleteCategory("images", selected.value);
     await loadTrees();
     select("");
   } catch (err) {
@@ -184,8 +175,8 @@ onUnmounted(() => {
         <button :class="{ active: tab === 'feedback' }" @click="tab = 'feedback'">意见</button>
       </div>
 
-      <div class="workspace" :class="{ single: tab === 'feedback' }">
-        <aside v-if="tab !== 'feedback'" class="sidebar">
+      <div class="workspace" :class="{ single: tab !== 'images' }">
+        <aside v-if="tab === 'images'" class="sidebar">
           <button class="root-item" :class="{ active: selected === '' }" @click="select('')">
             根目录
           </button>
@@ -204,7 +195,7 @@ onUnmounted(() => {
         </aside>
 
         <main class="content">
-          <NoteManager v-if="tab === 'notes'" :category="selectedNotes" />
+          <NoteManager v-if="tab === 'notes'" />
           <ImageManager v-else-if="tab === 'images'" :category="selectedImages" />
           <FeedbackManager v-else />
         </main>

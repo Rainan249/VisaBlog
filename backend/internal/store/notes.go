@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -59,6 +60,46 @@ func (s *Store) ListNotes(category string) ([]Note, error) {
 		}
 		note.Content = ""
 		notes = append(notes, note)
+	}
+	sort.Slice(notes, func(i, j int) bool {
+		if notes[i].Date != notes[j].Date {
+			return notes[i].Date > notes[j].Date
+		}
+		return notes[i].Name > notes[j].Name
+	})
+	return notes, nil
+}
+
+// ListAllNotes 递归扫描全部笔记，不区分目录（后台按标签浏览）。
+func (s *Store) ListAllNotes() ([]Note, error) {
+	notes := make([]Note, 0)
+	err := filepath.WalkDir(s.NotesDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if p != s.NotesDir && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+			return nil
+		}
+		rel, err := filepath.Rel(s.NotesDir, p)
+		if err != nil {
+			return err
+		}
+		note, err := s.GetNote(filepath.ToSlash(rel))
+		if err != nil {
+			return nil // 单个文件解析失败不影响整棵列表
+		}
+		note.Content = ""
+		notes = append(notes, note)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(notes, func(i, j int) bool {
 		if notes[i].Date != notes[j].Date {

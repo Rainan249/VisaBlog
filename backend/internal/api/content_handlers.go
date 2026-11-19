@@ -81,6 +81,16 @@ func (s *Server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"notes": notes})
 }
 
+// handleListAllNotes 返回全部笔记（含标签），供后台按标签浏览。
+func (s *Server) handleListAllNotes(w http.ResponseWriter, _ *http.Request) {
+	notes, err := s.store.ListAllNotes()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"notes": notes})
+}
+
 func (s *Server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	note, err := s.store.GetNote(r.URL.Query().Get("path"))
 	if err != nil {

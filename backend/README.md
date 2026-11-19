@@ -3,7 +3,7 @@
 Go 编写的单用户后台服务，为前端 `/admin` 页面提供：
 
 - 登录（bcrypt + JWT，HttpOnly Cookie）
-- 笔记分类树（目录层级）与 Markdown 笔记 CRUD
+- 笔记按标签浏览与 Markdown CRUD（文件仍按原目录存放）
 - 图片分类树、多图上传、删除、静态访问
 - 文件系统即存储，不依赖数据库
 
@@ -33,7 +33,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | 笔记 | `../frontend/posts/<分类路径>/<slug>.md` | 直接进入站点内容目录，构建时自动收录 |
 | 图片 | `../frontend/public/uploads/<分类路径>/` | 开发时由 Vite 直接服务，构建时复制到 `dist/uploads` |
 
-分类就是目录层级，任意深度。
+图片分类就是目录层级，任意深度；后台新建的笔记默认落在 `posts/` 根目录，归类由 frontmatter 标签决定，已有笔记保持原目录不动。
 
 ## API 一览
 
@@ -46,7 +46,8 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | POST | `/api/admin/categories` | `{kind,parent,name}` |
 | PATCH | `/api/admin/categories` | `{kind,path,name}` |
 | DELETE | `/api/admin/categories?kind=&path=` | 仅空目录可删 |
-| GET | `/api/admin/notes?category=` | 笔记列表 |
+| GET | `/api/admin/notes?category=` | 指定目录的笔记列表 |
+| GET | `/api/admin/notes/all` | 全部笔记（含标签，后台按标签浏览） |
 | GET | `/api/admin/note?path=` | 笔记详情 |
 | POST | `/api/admin/notes` | 新建笔记 |
 | PUT | `/api/admin/note?path=` | 更新笔记 |

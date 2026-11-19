@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { adminApi, type NoteMeta } from "../../lib/adminApi";
 import { renderMarkdown } from "../../lib/markdown";
-
-const props = defineProps<{ category: string }>();
 
 interface FormState {
   name: string;
@@ -23,6 +21,30 @@ const editingPath = ref<string | null>(null);
 const showPreview = ref(false);
 const previewHtml = ref("");
 const form = ref<FormState>(blankForm());
+const activeTag = ref("");
+
+/** 笔记按 frontmatter 标签归类：这里统计每个标签的文章数 */
+const tags = computed(() => {
+  const counts = new Map<string, number>();
+  for (const note of notes.value) {
+    for (const tag of note.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN")
+  );
+});
+
+const filteredNotes = computed(() =>
+  activeTag.value
+    ? notes.value.filter((note) => note.tags.includes(activeTag.value))
+    : notes.value
+);
+
+function selectTag(tag: string) {
+  activeTag.value = activeTag.value === tag ? "" : tag;
+}
 
 function blankForm(): FormState {
   return {
@@ -46,7 +68,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const { notes: list } = await adminApi.listNotes(props.category);
+    const { notes: list } = await adminApi.allNotes();
     notes.value = list;
   } catch (err) {
     error.value = (err as Error).message;
@@ -92,7 +114,7 @@ async function save() {
   notice.value = "";
   try {
     const payload = {
-      category: props.category,
+      category: "",
       name: form.value.name || form.value.title,
       title: form.value.title,
       date: form.value.date,
@@ -132,18 +154,15 @@ async function togglePreview() {
   }
 }
 
-watch(() => props.category, () => {
-  newNote();
-  load();
-}, { immediate: true });
+onMounted(load);
 </script>
 
 <template>
   <div class="notes">
     <div class="toolbar">
       <div class="toolbar-title">
-        <h2>{{ category || "根目录" }}</h2>
-        <span class="count">{{ notes.length }} 篇</span>
+        <h2>{{ activeTag || "全部文章" }}</h2>
+        <span class="count">{{ filteredNotes.length }} 篇</span>
       </div>
       <div class="actions">
         <button class="btn" @click="load">刷新</button>
@@ -155,11 +174,33 @@ watch(() => props.category, () => {
     <p v-else-if="notice" class="alert ok">{{ notice }}</p>
 
     <div class="note-layout">
+      <aside class="tag-list">
+        <button
+          class="tag-item"
+          :class="{ active: activeTag === '' }"
+          @click="activeTag = ''"
+        >
+          <span class="tag-name">全部</span>
+          <span class="tag-count">{{ notes.length }}</span>
+        </button>
+        <button
+          v-for="[tag, count] in tags"
+          :key="tag"
+          class="tag-item"
+          :class="{ active: activeTag === tag }"
+          @click="selectTag(tag)"
+        >
+          <span class="tag-name">{{ tag }}</span>
+          <span class="tag-count">{{ count }}</span>
+        </button>
+        <p v-if="tags.length === 0" class="hint">还没有标签</p>
+      </aside>
+
       <aside class="note-list">
         <p v-if="loading" class="hint">加载中…</p>
-        <p v-else-if="notes.length === 0" class="hint">该分类下还没有笔记</p>
+        <p v-else-if="filteredNotes.length === 0" class="hint">没有文章</p>
         <button
-          v-for="note in notes"
+          v-for="note in filteredNotes"
           :key="note.path"
           class="note-item"
           :class="{ active: editingPath === note.path }"
@@ -167,6 +208,7 @@ watch(() => props.category, () => {
         >
           <span class="note-title">{{ note.title }}</span>
           <span class="note-date">{{ note.date }}</span>
+          <span v-if="note.tags.length" class="note-tags">{{ note.tags.join(" · ") }}</span>
         </button>
       </aside>
 
@@ -197,7 +239,7 @@ watch(() => props.category, () => {
         <div class="editor-tabs">
           <button class="tab" :class="{ active: !showPreview }" @click="showPreview = false">编辑</button>
           <button class="tab" :class="{ active: showPreview }" @click="togglePreview">预览</button>
-          <span class="path" v-if="editingPath">{{ editingPath }}</span>
+          <span class="path">{{ editingPath || "新笔记保存到 posts/ 根目录" }}</span>
         </div>
 
         <textarea
@@ -315,9 +357,56 @@ h2 {
 
 .note-layout {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-columns: 132px 230px minmax(0, 1fr);
   gap: 16px;
   min-height: 0;
+}
+
+.tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 68vh;
+  overflow: auto;
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
+}
+
+.tag-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.tag-item:hover {
+  background: var(--bg-secondary);
+}
+
+.tag-item.active {
+  background: rgba(var(--accent-rgb), 0.12);
+  border-color: rgba(var(--accent-rgb), 0.28);
+  color: var(--accent);
+}
+
+.tag-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-count {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
 }
 
 .note-list {
@@ -363,6 +452,16 @@ h2 {
 .note-date {
   font-size: 0.75rem;
   color: var(--text-tertiary);
+}
+
+.note-tags {
+  font-size: 0.72rem;
+  color: var(--accent);
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .editor {
@@ -514,6 +613,16 @@ input:focus {
 @media (max-width: 900px) {
   .note-layout {
     grid-template-columns: 1fr;
+  }
+  .tag-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-height: none;
+    padding-right: 0;
+    border-right: none;
+  }
+  .tag-item {
+    border-color: var(--border);
   }
   .note-list {
     flex-direction: row;

@@ -133,6 +133,10 @@ export const adminApi = {
   listNotes(category: string) {
     return request<{ notes: NoteMeta[] }>(`/notes${query({ category })}`);
   },
+  /** 全部笔记（后台按标签浏览） */
+  allNotes() {
+    return request<{ notes: NoteMeta[] }>("/notes/all");
+  },
   getNote(path: string) {
     return request<Note>(`/note${query({ path })}`);
   },
