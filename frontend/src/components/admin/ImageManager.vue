@@ -121,8 +121,24 @@ async function moveTo(category: string) {
 
 defineExpose({ moveTo });
 
+/** 第一次点删除只进入确认状态，再点一下才真正删除 */
+const confirming = ref("");
+let confirmTimer = 0;
+
+function resetConfirm() {
+  window.clearTimeout(confirmTimer);
+  confirming.value = "";
+}
+
 async function remove(image: ImageItem) {
-  if (!confirm(`确定删除「${image.name}」？`)) return;
+  if (confirming.value !== image.path) {
+    confirming.value = image.path;
+    window.clearTimeout(confirmTimer);
+    // 5 秒内没有再次点击就恢复成普通删除按钮
+    confirmTimer = window.setTimeout(resetConfirm, 5000);
+    return;
+  }
+  resetConfirm();
   try {
     await adminApi.deleteImage(image.path);
     await load();
@@ -138,7 +154,14 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-watch(() => props.category, load, { immediate: true });
+watch(
+  () => props.category,
+  () => {
+    resetConfirm();
+    load();
+  },
+  { immediate: true }
+);
 
 onMounted(() => {
   // 文件夹选择是非标准属性，只能在运行时设置
@@ -194,7 +217,13 @@ onMounted(() => {
           <span class="meta">{{ formatSize(image.size) }}</span>
         </figcaption>
         <div class="card-actions">
-          <button class="mini danger" @click="remove(image)">删除</button>
+          <button
+            class="mini danger"
+            :class="{ confirming: confirming === image.path }"
+            @click="remove(image)"
+          >
+            {{ confirming === image.path ? "确认删除？" : "删除" }}
+          </button>
         </div>
       </figure>
     </div>
@@ -372,5 +401,17 @@ figcaption {
   border-color: #c93a3f;
   background: #c93a3f;
   color: #fff;
+}
+
+.mini.danger.confirming {
+  border-color: #8f1d21;
+  background: #8f1d21;
+  animation: confirm-pulse 1s ease-in-out infinite;
+}
+
+@keyframes confirm-pulse {
+  50% {
+    opacity: 0.72;
+  }
 }
 </style>
