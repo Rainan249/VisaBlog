@@ -65,15 +65,6 @@ async function onFiles(event: Event) {
   }
 }
 
-async function copyText(text: string, label: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    notice.value = `${label}已复制`;
-  } catch {
-    error.value = "复制失败，请手动复制";
-  }
-}
-
 async function remove(image: ImageItem) {
   if (!confirm(`确定删除「${image.name}」？`)) return;
   try {
@@ -136,8 +127,6 @@ onMounted(() => {
           <span class="meta">{{ formatSize(image.size) }}</span>
         </figcaption>
         <div class="card-actions">
-          <button class="mini" @click="copyText(`![${image.name}](${image.url})`, 'Markdown')">复制 Markdown</button>
-          <button class="mini" @click="copyText(image.url, '链接')">复制链接</button>
           <button class="mini danger" @click="remove(image)">删除</button>
         </div>
       </figure>
