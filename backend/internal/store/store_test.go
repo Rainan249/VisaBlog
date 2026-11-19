@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -191,6 +192,69 @@ func TestNoteDirectoryFollowsTags(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "notes", "另一个", "第一篇.md")); err != nil {
 		t.Fatal("新目录的文件应存在")
+	}
+}
+
+func TestGalleryReorderAndMove(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateCategory(KindImages, "", "记录"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateCategory(KindImages, "记录", "A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateCategory(KindImages, "记录", "B"); err != nil {
+		t.Fatal(err)
+	}
+	dirA := filepath.Join(root, "images", "记录", "A")
+	for _, name := range []string{"a.png", "b.png", "c.png"} {
+		if err := os.WriteFile(filepath.Join(dirA, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	names := func(images []Image) []string {
+		out := make([]string, len(images))
+		for i, img := range images {
+			out[i] = img.Name
+		}
+		return out
+	}
+
+	images, err := st.ListImages("记录/A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names(images), ","); got != "a.png,b.png,c.png" {
+		t.Fatalf("默认应按名称升序: %s", got)
+	}
+
+	if err := st.ReorderImages("记录/A", []string{"c.png", "不存在.png", "a.png", "b.png"}); err != nil {
+		t.Fatal(err)
+	}
+	images, _ = st.ListImages("记录/A")
+	if got := strings.Join(names(images), ","); got != "c.png,a.png,b.png" {
+		t.Fatalf("排序未生效: %s", got)
+	}
+
+	moved, err := st.MoveImage("记录/A/a.png", "记录/B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Path != "记录/B/a.png" || moved.URL != "/gallery/%E8%AE%B0%E5%BD%95/B/a.png" {
+		t.Fatalf("移动结果错误: %+v", moved)
+	}
+	images, _ = st.ListImages("记录/A")
+	if got := strings.Join(names(images), ","); got != "c.png,b.png" {
+		t.Fatalf("源目录顺序未同步: %s", got)
+	}
+	images, _ = st.ListImages("记录/B")
+	if got := strings.Join(names(images), ","); got != "a.png" {
+		t.Fatalf("目标目录缺少图片: %s", got)
 	}
 }
 

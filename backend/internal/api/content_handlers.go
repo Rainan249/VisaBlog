@@ -201,6 +201,39 @@ func (s *Server) handleUploadNoteImages(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusCreated, map[string]any{"saved": saved, "skipped": skipped})
 }
 
+func (s *Server) handleReorderImages(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Category string   `json:"category"`
+		Order    []string `json:"order"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if err := s.store.ReorderImages(req.Category, req.Order); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleMoveImage(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path     string `json:"path"`
+		Category string `json:"category"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	image, err := s.store.MoveImage(req.Path, req.Category)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"image": image})
+}
+
 func (s *Server) handleDeleteImage(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteImage(r.URL.Query().Get("path")); err != nil {
 		fail(w, err)

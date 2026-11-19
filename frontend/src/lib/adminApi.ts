@@ -171,6 +171,20 @@ export const adminApi = {
       body,
     });
   },
+  /** 保存分类内图片的展示顺序 */
+  reorderImages(category: string, order: string[]) {
+    return request<{ status: string }>("/images/order", {
+      method: "PUT",
+      body: JSON.stringify({ category, order }),
+    });
+  },
+  /** 把图片移动到另一个分类 */
+  moveImage(path: string, category: string) {
+    return request<{ image: ImageItem }>("/image", {
+      method: "PATCH",
+      body: JSON.stringify({ path, category }),
+    });
+  },
   deleteImage(path: string) {
     return request<{ status: string }>(`/image${query({ path })}`, { method: "DELETE" });
   },

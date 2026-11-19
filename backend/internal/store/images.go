@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -28,33 +29,145 @@ type Image struct {
 	ModTime time.Time `json:"modTime"`
 }
 
+// galleryOrderFile 记录分类内图片的展示顺序（JSON 数组，按文件名）。
+const galleryOrderFile = ".gallery-order.json"
+
+func readImageOrder(dir string) []string {
+	raw, err := os.ReadFile(filepath.Join(dir, galleryOrderFile))
+	if err != nil {
+		return nil
+	}
+	var order []string
+	if json.Unmarshal(raw, &order) != nil {
+		return nil
+	}
+	return order
+}
+
+func writeImageOrder(dir string, names []string) error {
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, galleryOrderFile), raw, 0o644)
+}
+
+// listImageNames 返回目录内所有图片文件名，按名称升序。
+func listImageNames(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !allowedImageExt[strings.ToLower(filepath.Ext(entry.Name()))] {
+			continue
+		}
+		names = append(names, entry.Name())
+	}
+	sort.Strings(names)
+	return names
+}
+
+// mergeOrder 保留清单中仍存在的顺序，把清单外的新图片按名称追加到末尾。
+func mergeOrder(order, existing []string) []string {
+	present := make(map[string]bool, len(existing))
+	for _, name := range existing {
+		present[name] = true
+	}
+	seen := make(map[string]bool, len(existing))
+	merged := make([]string, 0, len(existing))
+	for _, name := range order {
+		if present[name] && !seen[name] {
+			merged = append(merged, name)
+			seen[name] = true
+		}
+	}
+	for _, name := range existing {
+		if !seen[name] {
+			merged = append(merged, name)
+			seen[name] = true
+		}
+	}
+	return merged
+}
+
+// sortImageNames 按清单顺序排序，清单外按名称升序。
+func sortImageNames(names []string, order []string) {
+	rank := make(map[string]int, len(order))
+	for i, name := range order {
+		if _, ok := rank[name]; !ok {
+			rank[name] = i
+		}
+	}
+	sort.SliceStable(names, func(i, j int) bool {
+		ri, iok := rank[names[i]]
+		rj, jok := rank[names[j]]
+		switch {
+		case iok && jok:
+			return ri < rj
+		case iok:
+			return true
+		case jok:
+			return false
+		default:
+			return names[i] < names[j]
+		}
+	})
+}
+
+func appendImageOrder(dir string, names []string) error {
+	merged := mergeOrder(readImageOrder(dir), listImageNames(dir))
+	added := make(map[string]bool, len(names))
+	for _, name := range names {
+		added[name] = true
+	}
+	out := make([]string, 0, len(merged)+len(names))
+	for _, name := range merged {
+		if !added[name] {
+			out = append(out, name)
+		}
+	}
+	for _, name := range names {
+		out = append(out, name)
+	}
+	return writeImageOrder(dir, out)
+}
+
+func syncImageOrder(dir string) error {
+	return writeImageOrder(dir, mergeOrder(readImageOrder(dir), listImageNames(dir)))
+}
+
+// cleanupImageOrder 同步顺序清单；图片删光后移除清单，避免目录删不掉。
+func cleanupImageOrder(dir string) {
+	if len(listImageNames(dir)) == 0 {
+		_ = os.Remove(filepath.Join(dir, galleryOrderFile))
+		return
+	}
+	_ = syncImageOrder(dir)
+}
+
 func (s *Store) ListImages(category string) ([]Image, error) {
 	dir, err := s.resolve(KindImages, category)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if _, err := os.Stat(dir); err != nil {
 		return nil, ErrNotFound
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() > entries[j].Name() })
 
-	images := make([]Image, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		ext := strings.ToLower(filepath.Ext(entry.Name()))
-		if !allowedImageExt[ext] {
-			continue
-		}
-		info, err := entry.Info()
+	names := listImageNames(dir)
+	sortImageNames(names, readImageOrder(dir))
+
+	images := make([]Image, 0, len(names))
+	for _, name := range names {
+		info, err := os.Stat(filepath.Join(dir, name))
 		if err != nil {
 			continue
 		}
-		rel := path.Join(category, entry.Name())
+		rel := path.Join(category, name)
 		images = append(images, Image{
-			Name:    entry.Name(),
+			Name:    name,
 			Path:    rel,
 			URL:     mediaURL(rel),
 			Size:    info.Size(),
@@ -118,6 +231,15 @@ func (s *Store) SaveImages(category string, files []*multipart.FileHeader) ([]Im
 		}
 		saved = append(saved, img)
 	}
+	if len(saved) > 0 {
+		names := make([]string, len(saved))
+		for i, img := range saved {
+			names[i] = img.Name
+		}
+		if err := appendImageOrder(dir, names); err != nil {
+			return saved, err
+		}
+	}
 	return saved, nil
 }
 
@@ -135,7 +257,84 @@ func (s *Store) DeleteImage(rel string) error {
 		}
 		return err
 	}
+	cleanupImageOrder(filepath.Dir(full))
 	return nil
+}
+
+// ReorderImages 保存分类内图片的展示顺序；清单外的图片按名称追加在末尾。
+func (s *Store) ReorderImages(category string, order []string) error {
+	dir, err := s.resolve(KindImages, category)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return ErrNotFound
+	}
+
+	existing := listImageNames(dir)
+	present := make(map[string]bool, len(existing))
+	for _, name := range existing {
+		present[name] = true
+	}
+	seen := make(map[string]bool, len(existing))
+	final := make([]string, 0, len(existing))
+	for _, name := range order {
+		if present[name] && !seen[name] {
+			final = append(final, name)
+			seen[name] = true
+		}
+	}
+	for _, name := range existing {
+		if !seen[name] {
+			final = append(final, name)
+		}
+	}
+	return writeImageOrder(dir, final)
+}
+
+// MoveImage 把图片移动到另一个分类，保持原文件名（同名时追加序号）。
+func (s *Store) MoveImage(rel, category string) (Image, error) {
+	src, err := s.resolve(KindImages, rel)
+	if err != nil {
+		return Image{}, err
+	}
+	if !allowedImageExt[strings.ToLower(filepath.Ext(src))] {
+		return Image{}, ErrInvalidPath
+	}
+	info, err := os.Stat(src)
+	if err != nil || info.IsDir() {
+		return Image{}, ErrNotFound
+	}
+
+	destDir, err := s.resolve(KindImages, category)
+	if err != nil {
+		return Image{}, err
+	}
+	if destInfo, err := os.Stat(destDir); err != nil || !destInfo.IsDir() {
+		return Image{}, ErrNotFound
+	}
+
+	name := filepath.Base(src)
+	if filepath.Clean(filepath.Dir(src)) != filepath.Clean(destDir) {
+		name = uniqueName(destDir, name)
+		if err := os.Rename(src, filepath.Join(destDir, name)); err != nil {
+			return Image{}, err
+		}
+		cleanupImageOrder(filepath.Dir(src))
+		_ = appendImageOrder(destDir, []string{name})
+	}
+
+	relDest := path.Join(category, name)
+	if stat, err := os.Stat(filepath.Join(destDir, name)); err == nil {
+		info = stat
+	}
+	return Image{
+		Name:    name,
+		Path:    relDest,
+		URL:     mediaURL(relDest),
+		Size:    info.Size(),
+		ModTime: info.ModTime(),
+	}, nil
 }
 
 func mediaURL(rel string) string {

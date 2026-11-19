@@ -65,6 +65,58 @@ async function onFiles(event: Event) {
   }
 }
 
+/* 拖拽排序 / 拖到左侧分类换位置 */
+const dragFrom = ref<number | null>(null);
+const dragPath = ref("");
+
+function onDragStart(event: DragEvent, image: ImageItem, index: number) {
+  dragFrom.value = index;
+  dragPath.value = image.path;
+  event.dataTransfer?.setData("text/plain", image.path);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+}
+
+function onDragOver(event: DragEvent) {
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+}
+
+async function onDrop(event: DragEvent, index: number) {
+  event.preventDefault();
+  const from = dragFrom.value;
+  dragFrom.value = null;
+  if (from === null || from === index) return;
+
+  const list = [...images.value];
+  const [moved] = list.splice(from, 1);
+  list.splice(index, 0, moved);
+  images.value = list;
+
+  try {
+    await adminApi.reorderImages(props.category, list.map((image) => image.name));
+    notice.value = "顺序已保存";
+  } catch (err) {
+    error.value = (err as Error).message;
+    await load();
+  }
+}
+
+/** 由左侧分类树在 drop 时调用 */
+async function moveTo(category: string) {
+  const path = dragPath.value;
+  dragPath.value = "";
+  if (!path || !category || category === props.category) return;
+  try {
+    await adminApi.moveImage(path, category);
+    notice.value = `已移动到 ${category}`;
+    await load();
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
+}
+
+defineExpose({ moveTo });
+
 async function remove(image: ImageItem) {
   if (!confirm(`确定删除「${image.name}」？`)) return;
   try {
@@ -118,7 +170,17 @@ onMounted(() => {
     </p>
 
     <div v-else class="grid">
-      <figure v-for="image in images" :key="image.path" class="card">
+      <figure
+        v-for="(image, index) in images"
+        :key="image.path"
+        class="card"
+        :class="{ dragging: dragFrom === index }"
+        draggable="true"
+        @dragstart="onDragStart($event, image, index)"
+        @dragover="onDragOver"
+        @drop="onDrop($event, index)"
+        @dragend="dragFrom = null"
+      >
         <div class="thumb">
           <img :src="image.url" :alt="image.name" loading="lazy" />
         </div>
@@ -224,6 +286,13 @@ h2 {
   border-radius: 10px;
   overflow: hidden;
   background: var(--card-bg);
+  cursor: grab;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+
+.card.dragging {
+  opacity: 0.45;
+  cursor: grabbing;
 }
 
 .thumb {

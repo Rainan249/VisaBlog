@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import type { TreeNode } from "../../lib/adminApi";
 
 defineOptions({ name: "CategoryTree" });
@@ -8,7 +9,8 @@ defineProps<{
   selected: string;
 }>();
 
-const emit = defineEmits<{ select: [path: string] }>();
+const emit = defineEmits<{ select: [path: string]; drop: [path: string] }>();
+const dragOver = ref("");
 </script>
 
 <template>
@@ -17,8 +19,11 @@ const emit = defineEmits<{ select: [path: string] }>();
       <button
         type="button"
         class="tree-item"
-        :class="{ active: selected === node.path }"
+        :class="{ active: selected === node.path, 'drag-over': dragOver === node.path }"
         @click="emit('select', node.path)"
+        @dragover.prevent="dragOver = node.path"
+        @dragleave="dragOver = ''"
+        @drop.prevent="dragOver = ''; emit('drop', node.path)"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
@@ -30,6 +35,7 @@ const emit = defineEmits<{ select: [path: string] }>();
         :nodes="node.children"
         :selected="selected"
         @select="emit('select', $event)"
+        @drop="emit('drop', $event)"
       />
     </li>
   </ul>
@@ -76,6 +82,12 @@ li {
   background: rgba(var(--accent-rgb), 0.14);
   color: var(--accent);
   font-weight: 600;
+}
+
+.tree-item.drag-over {
+  background: rgba(var(--accent-rgb), 0.18);
+  outline: 1px dashed var(--accent);
+  color: var(--accent);
 }
 
 .tree-item svg {

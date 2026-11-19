@@ -33,7 +33,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | 笔记 | `../frontend/posts/<首个标签>/<slug>.md` | 直接进入站点内容目录，构建时自动收录 |
 | 图片 | `../frontend/public/gallery/<分类路径>/` | 与相册页共用同一批图片，构建时自动打包 |
 
-笔记目录按 frontmatter 的第一个标签组织（无标签放 `未分类/`）：新建时目录不存在会自动创建，修改标签时文件会跟着移动；后台按标签浏览时递归扫描全部目录。图片分类就是目录层级，任意深度，后台「图片」页与相册页使用同一批文件。
+笔记目录按 frontmatter 的第一个标签组织（无标签放 `未分类/`）：新建时目录不存在会自动创建，修改标签时文件会跟着移动；后台按标签浏览时递归扫描全部目录。图片分类就是目录层级，任意深度，后台「图片」页与相册页使用同一批文件。每个分类目录下的 `.gallery-order.json` 记录展示顺序（不重命名文件），后台拖拽排序或跨分类移动图片时自动维护，删光图片后清单会一并移除。
 
 ## API 一览
 
@@ -52,8 +52,10 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | POST | `/api/admin/notes` | 新建笔记（目录取首个标签，不存在会创建） |
 | PUT | `/api/admin/note?path=` | 更新笔记 |
 | DELETE | `/api/admin/note?path=` | 删除笔记 |
-| GET | `/api/admin/images?category=` | 图片列表 |
+| GET | `/api/admin/images?category=` | 图片列表（按 `.gallery-order.json` 排序） |
 | POST | `/api/admin/images?category=` | multipart `files` 多图上传 |
+| PUT | `/api/admin/images/order` | `{category,order:[文件名]}`，保存拖拽后的展示顺序 |
+| PATCH | `/api/admin/image` | `{path,category}`，把图片移动到另一个分类 |
 | POST | `/api/admin/note-images` | multipart `files`，文章内嵌图片存到 `posts/Picture`（保留原文件名） |
 | DELETE | `/api/admin/image?path=` | 删除图片 |
 | POST | `/api/feedback` | 公开接口，提交意见反馈 |

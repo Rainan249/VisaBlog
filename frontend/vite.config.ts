@@ -178,6 +178,29 @@ function devJsonMiddleware(
   });
 }
 
+/** 读取分类内的展示顺序清单（后台拖拽排序时写入） */
+function readGalleryOrder(dir: string): Map<string, number> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, ".gallery-order.json"), "utf8"));
+    if (!Array.isArray(raw)) return new Map();
+    return new Map(raw.map((name, index) => [String(name), index]));
+  } catch {
+    return new Map();
+  }
+}
+
+function sortGalleryImages(dir: string, files: string[]): string[] {
+  const rank = readGalleryOrder(dir);
+  return [...files].sort((a, b) => {
+    const ra = rank.get(a);
+    const rb = rank.get(b);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return a.localeCompare(b);
+  });
+}
+
 /** 扫描 public/gallery 目录，自动生成 gallery 数据 */
 function scanGalleryData(): { name: string; subcategories: { name: string; images: string[] }[] }[] {
   const galleryDir = path.join(process.cwd(), "public", "gallery");
@@ -195,10 +218,12 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
     const category = { name: categoryEntry.name, subcategories: [] as { name: string; images: string[] }[] };
 
     // 根目录的图片作为 name="" 的子分类
-    const rootImages = fs
-      .readdirSync(categoryPath)
-      .filter((f) => fs.statSync(path.join(categoryPath, f)).isFile() && isImageFile(f))
-      .sort();
+    const rootImages = sortGalleryImages(
+      categoryPath,
+      fs
+        .readdirSync(categoryPath)
+        .filter((f) => fs.statSync(path.join(categoryPath, f)).isFile() && isImageFile(f))
+    );
     if (rootImages.length > 0) {
       category.subcategories.push({
         name: "",
@@ -210,10 +235,12 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
       if (!subEntry.isDirectory() || subEntry.name.startsWith(".")) continue;
 
       const subPath = path.join(categoryPath, subEntry.name);
-      const images = fs
-        .readdirSync(subPath)
-        .filter((f) => fs.statSync(path.join(subPath, f)).isFile() && isImageFile(f))
-        .sort();
+      const images = sortGalleryImages(
+        subPath,
+        fs
+          .readdirSync(subPath)
+          .filter((f) => fs.statSync(path.join(subPath, f)).isFile() && isImageFile(f))
+      );
 
       if (images.length > 0) {
         category.subcategories.push({
@@ -251,10 +278,13 @@ export default defineConfig(({ mode }) => {
           // 后台上传/删除图片后让相册数据失效并刷新
           server.watcher.add(path.join(process.cwd(), "public", "gallery"));
           const refresh = (file: string) => {
-            if (!/\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i.test(file)) return;
+            const isImage = /\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i.test(file);
+            const isOrder = path.basename(file) === ".gallery-order.json";
+            if (!isImage && !isOrder) return;
             const mod = server.moduleGraph.getModuleById("\0virtual:gallery-data");
             if (mod) server.moduleGraph.invalidateModule(mod);
-            server.ws.send({ type: "full-reload" });
+            // 排序清单由后台拖拽写入，刷新页面会打断操作，只让下次访问重新读取
+            if (!isOrder) server.ws.send({ type: "full-reload" });
           };
           server.watcher.on("add", refresh);
           server.watcher.on("unlink", refresh);

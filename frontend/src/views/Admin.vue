@@ -21,6 +21,12 @@ const tab = ref<"notes" | "images" | "feedback">("notes");
 const treeImages = ref<TreeNode[]>([]);
 const selectedImages = ref("");
 const treeError = ref("");
+/** 拖拽图片到分类树时，由 ImageManager 执行移动 */
+const imageManagerRef = ref<InstanceType<typeof ImageManager> | null>(null);
+
+function moveImageTo(category: string) {
+  imageManagerRef.value?.moveTo(category);
+}
 
 const tree = computed(() => treeImages.value);
 const selected = computed(() => selectedImages.value);
@@ -183,7 +189,7 @@ onUnmounted(() => {
 
           <div class="tree-scroll">
             <p v-if="tree.length === 0" class="empty">还没有分类</p>
-            <CategoryTree :nodes="tree" :selected="selected" @select="select" />
+            <CategoryTree :nodes="tree" :selected="selected" @select="select" @drop="moveImageTo" />
           </div>
 
           <div class="cat-actions">
@@ -196,7 +202,7 @@ onUnmounted(() => {
 
         <main class="content">
           <NoteManager v-if="tab === 'notes'" />
-          <ImageManager v-else-if="tab === 'images'" :category="selectedImages" />
+          <ImageManager ref="imageManagerRef" v-else-if="tab === 'images'" :category="selectedImages" />
           <FeedbackManager v-else />
         </main>
       </div>
