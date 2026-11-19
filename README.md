@@ -70,7 +70,7 @@ AUTH_DISABLED=true
 | 内容 | 位置 |
 | --- | --- |
 | 笔记 Markdown | `frontend/posts/<首个标签>/<文件名>.md` |
-| 笔记内嵌图片 | `frontend/posts/03 - resources/小小储物袋/Picture/`（构建时输出到 `/images/`） |
+| 笔记内嵌图片 | `frontend/posts/Picture/`（构建时输出到 `/images/`） |
 | 后台上传图片 | `frontend/public/uploads/<分类路径>/` |
 | 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
 

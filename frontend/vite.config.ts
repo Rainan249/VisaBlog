@@ -8,7 +8,8 @@ import { stripMarkdown } from "./src/lib/text.ts";
 import { getQqMusicPayload } from "./api/qq-music.ts";
 import { getCodetimePayload } from "./api/codetime.ts";
 
-const IMG_DIR = "03 - resources/小小储物袋/Picture";
+/** Obsidian 附件目录（相对 posts/），开发时由 /images 中间件读取，构建时复制到 dist/images */
+const IMG_DIR = "Picture";
 const POSTS_DIR = "posts";
 
 interface ScannedPost {
