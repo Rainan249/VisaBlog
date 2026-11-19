@@ -17,7 +17,7 @@ npm run typecheck  # 只跑 vue-tsc
 管理页由 `src/views/Admin.vue` 提供，数据来自同仓库的 Go 后端（`../backend`）：
 
 - 登录：单用户，bcrypt + JWT HttpOnly Cookie
-- 笔记：分类树 + Markdown 编辑/预览，直接写入 `posts/`
+- 笔记：按标签浏览 + Markdown 编辑/预览，直接写入 `posts/`
 - 图片：分类树 + 多图上传，写入 `public/uploads/`
 
 本地开发时 Vite 已把 `/api`、`/uploads` 代理到 `http://127.0.0.1:8080`。
@@ -47,7 +47,8 @@ api/             Vercel Serverless 函数：QQ 音乐 / CodeTime 代理
 
 ## 内容约定
 
-- `posts/` 下任意层级的 `.md` 都会被收录，`.obsidian/` 自动忽略。
+- 目录按首个标签组织：`posts/<tags[0]>/<文件名>.md`，无标签的笔记放 `未分类/`。
+- `posts/` 下任意层级的 `.md` 都会被收录，`.obsidian/` 自动忽略；目录层级不影响 URL。
 - frontmatter 支持 `title`、`date`、`tags`；`tags[0]` 同时作为文章 URL 的分类前缀。
 - 文件名里的 `001-030.`、`1.` 这类编号会自动从 URL 中去除。
 - 图片用 Obsidian 的 `![[xxx.png]]` 写法即可，构建时会映射到 `/images/`。

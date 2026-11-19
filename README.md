@@ -69,11 +69,12 @@ AUTH_DISABLED=true
 
 | 内容 | 位置 |
 | --- | --- |
-| 笔记 Markdown | `frontend/posts/<分类路径>/<文件名>.md` |
+| 笔记 Markdown | `frontend/posts/<首个标签>/<文件名>.md` |
+| 笔记内嵌图片 | `frontend/posts/03 - resources/小小储物袋/Picture/`（构建时输出到 `/images/`） |
 | 后台上传图片 | `frontend/public/uploads/<分类路径>/` |
 | 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
 
-后台的笔记按 frontmatter 标签归类浏览，不再展示目录树；新建笔记可选保存目录（默认 `posts/` 根目录），分类由标签决定。图片仍按目录上传、新建/重命名/删除分类。
+笔记目录按 frontmatter 的第一个标签组织（没有标签的放 `未分类/`），文章的 URL 分类同样取第一个标签，因此移动目录不会改变链接。后台仍按标签归类浏览，不展示目录树；新建笔记可选保存目录（默认 `posts/` 根目录）。图片仍按目录上传、新建/重命名/删除分类。
 
 ## 部署
 
