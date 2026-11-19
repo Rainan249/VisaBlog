@@ -8,10 +8,11 @@ import (
 	"strings"
 )
 
-// Node 是分类树节点（只包含目录）。
+// Node 是分类树节点（只包含目录）。Count 是相册分类内图片总数（含子分类）。
 type Node struct {
 	Name     string  `json:"name"`
 	Path     string  `json:"path"`
+	Count    int     `json:"count"`
 	Children []*Node `json:"children"`
 }
 
@@ -20,7 +21,7 @@ func (s *Store) Tree(kind string) ([]*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := walkTree(root, "")
+	nodes, _, err := walkTree(root, "")
 	if err != nil {
 		return nil, err
 	}
@@ -30,29 +31,38 @@ func (s *Store) Tree(kind string) ([]*Node, error) {
 	return nodes, nil
 }
 
-func walkTree(dir, rel string) ([]*Node, error) {
+// walkTree 返回子目录节点，以及当前目录（含子目录）的图片总数。
+func walkTree(dir, rel string) ([]*Node, int, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 
+	direct := 0
 	var nodes []*Node
 	for _, entry := range entries {
-		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+		if !entry.IsDir() {
+			if allowedImageExt[strings.ToLower(filepath.Ext(entry.Name()))] {
+				direct++
+			}
+			continue
+		}
+		if strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		childRel := path.Join(rel, entry.Name())
-		children, err := walkTree(filepath.Join(dir, entry.Name()), childRel)
+		children, total, err := walkTree(filepath.Join(dir, entry.Name()), childRel)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if children == nil {
 			children = []*Node{}
 		}
-		nodes = append(nodes, &Node{Name: entry.Name(), Path: childRel, Children: children})
+		direct += total
+		nodes = append(nodes, &Node{Name: entry.Name(), Path: childRel, Count: total, Children: children})
 	}
-	return nodes, nil
+	return nodes, direct, nil
 }
 
 // CreateCategory 在 parent 下创建一级分类。

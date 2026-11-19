@@ -28,7 +28,8 @@ const dragOver = ref("");
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
         </svg>
-        <span>{{ node.name }}</span>
+        <span class="tree-name">{{ node.name }}</span>
+        <span class="tree-count">{{ node.count }}</span>
       </button>
       <CategoryTree
         v-if="node.children?.length"
@@ -93,5 +94,20 @@ li {
 .tree-item svg {
   flex-shrink: 0;
   opacity: 0.7;
+}
+
+.tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-count {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-tertiary);
 }
 </style>

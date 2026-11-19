@@ -202,7 +202,12 @@ onUnmounted(() => {
 
         <main class="content">
           <NoteManager v-if="tab === 'notes'" />
-          <ImageManager ref="imageManagerRef" v-else-if="tab === 'images'" :category="selectedImages" />
+          <ImageManager
+            ref="imageManagerRef"
+            v-else-if="tab === 'images'"
+            :category="selectedImages"
+            @changed="loadTrees"
+          />
           <FeedbackManager v-else />
         </main>
       </div>

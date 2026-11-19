@@ -6,6 +6,8 @@ export const apiOrigin = API_BASE;
 export interface TreeNode {
   name: string;
   path: string;
+  /** 分类内图片总数（含子分类），笔记树不使用 */
+  count: number;
   children: TreeNode[];
 }
 

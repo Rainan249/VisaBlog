@@ -3,6 +3,8 @@ import { onMounted, ref, watch } from "vue";
 import { adminApi, type ImageItem } from "../../lib/adminApi";
 
 const props = defineProps<{ category: string }>();
+/** 图片增删/移动后通知父级刷新分类树上的数量 */
+const emit = defineEmits<{ changed: [] }>();
 
 const images = ref<ImageItem[]>([]);
 const loading = ref(false);
@@ -58,6 +60,7 @@ async function onFiles(event: Event) {
     const ignored = selected.length - files.length;
     notice.value = `已上传 ${uploaded.length} 张` + (ignored ? `，忽略 ${ignored} 个非图片文件` : "");
     await load();
+    emit("changed");
   } catch (err) {
     error.value = (err as Error).message;
   } finally {
@@ -110,6 +113,7 @@ async function moveTo(category: string) {
     await adminApi.moveImage(path, category);
     notice.value = `已移动到 ${category}`;
     await load();
+    emit("changed");
   } catch (err) {
     error.value = (err as Error).message;
   }
@@ -122,6 +126,7 @@ async function remove(image: ImageItem) {
   try {
     await adminApi.deleteImage(image.path);
     await load();
+    emit("changed");
   } catch (err) {
     error.value = (err as Error).message;
   }

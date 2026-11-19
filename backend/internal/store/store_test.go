@@ -256,6 +256,22 @@ func TestGalleryReorderAndMove(t *testing.T) {
 	if got := strings.Join(names(images), ","); got != "a.png" {
 		t.Fatalf("目标目录缺少图片: %s", got)
 	}
+
+	// 分类树带图片数量（含子分类）
+	tree, err := st.Tree(KindImages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree) != 1 || tree[0].Count != 3 {
+		t.Fatalf("一级分类数量错误: %+v", tree)
+	}
+	counts := map[string]int{}
+	for _, child := range tree[0].Children {
+		counts[child.Name] = child.Count
+	}
+	if counts["A"] != 2 || counts["B"] != 1 {
+		t.Fatalf("子分类数量错误: %+v", counts)
+	}
 }
 
 func TestSaveNoteImagesPreservesNames(t *testing.T) {

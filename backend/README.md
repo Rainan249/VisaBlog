@@ -42,7 +42,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | POST | `/api/admin/login` | `{username,password}` |
 | POST | `/api/admin/logout` | 退出 |
 | GET | `/api/admin/me` | 当前登录用户 |
-| GET | `/api/admin/tree?kind=notes\|images` | 分类树 |
+| GET | `/api/admin/tree?kind=notes\|images` | 分类树（图片节点带 `count`，含子分类图片总数） |
 | POST | `/api/admin/categories` | `{kind,parent,name}` |
 | PATCH | `/api/admin/categories` | `{kind,path,name}` |
 | DELETE | `/api/admin/categories?kind=&path=` | 仅空目录可删 |
