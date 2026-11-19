@@ -302,13 +302,13 @@ export default defineConfig(({ mode }) => {
           }
         },
         configureServer(server) {
-          // 改 Markdown 后让虚拟模块失效并整页刷新，避免 dev 时看到旧标题/旧日期
+          // 改 Markdown 后让虚拟模块失效，并通知前台刷新；后台自己处理列表，不做整页刷新
           server.watcher.add(path.join(process.cwd(), POSTS_DIR));
           server.watcher.on("change", (file) => {
             if (!file.endsWith(".md")) return;
             const mod = server.moduleGraph.getModuleById("\0virtual:post-meta");
             if (mod) server.moduleGraph.invalidateModule(mod);
-            server.ws.send({ type: "full-reload" });
+            server.ws.send({ type: "custom", event: "post:update", data: {} });
           });
         },
       },
