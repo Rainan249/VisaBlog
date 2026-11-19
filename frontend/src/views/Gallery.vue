@@ -3,6 +3,11 @@ import { ref, onMounted, onUnmounted } from "vue";
 import CursorTrail from "../components/CursorTrail.vue";
 import galleryData from "virtual:gallery-data";
 
+// 后台上传/排序/移动图片后只刷新相册页，不整页刷新后台
+if (import.meta.hot) {
+  import.meta.hot.on("gallery:update", () => window.location.reload());
+}
+
 const activeCategory = ref("");
 let sectionObserver: IntersectionObserver | null = null;
 

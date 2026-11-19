@@ -279,12 +279,11 @@ export default defineConfig(({ mode }) => {
           server.watcher.add(path.join(process.cwd(), "public", "gallery"));
           const refresh = (file: string) => {
             const isImage = /\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i.test(file);
-            const isOrder = path.basename(file) === ".gallery-order.json";
-            if (!isImage && !isOrder) return;
+            if (!isImage && path.basename(file) !== ".gallery-order.json") return;
             const mod = server.moduleGraph.getModuleById("\0virtual:gallery-data");
             if (mod) server.moduleGraph.invalidateModule(mod);
-            // 排序清单由后台拖拽写入，刷新页面会打断操作，只让下次访问重新读取
-            if (!isOrder) server.ws.send({ type: "full-reload" });
+            // 只通知相册页刷新，不做整页 full-reload：后台上传/拖拽时会把自己的页面刷掉
+            server.ws.send({ type: "custom", event: "gallery:update", data: {} });
           };
           server.watcher.on("add", refresh);
           server.watcher.on("unlink", refresh);
