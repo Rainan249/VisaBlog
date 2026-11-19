@@ -189,8 +189,7 @@ async function load() {
 
 /** 在某个文件夹下新建文章：预填首个标签（=保存目录）并切到该文件夹 */
 function newNote(tag = "") {
-  closeFolderMenu();
-  resetNoteConfirm();
+  closeMenus();
   editingPath.value = null;
   form.value = blankForm();
   if (tag) {
@@ -251,23 +250,38 @@ async function save() {
   }
 }
 
-/* 文章行右侧的删除：第一次点击进入确认，再点一次才真正删除 */
-const confirmingDelete = ref("");
-let deleteTimer = 0;
+/* 文章行右侧「⋯」菜单：先展开菜单，再点「删除」并确认一次才真正删除 */
+const noteMenuPath = ref("");
+const noteMenuConfirm = ref(false);
+const noteMenuStyle = ref({ top: "0px", left: "0px" });
 
-function resetNoteConfirm() {
-  window.clearTimeout(deleteTimer);
-  confirmingDelete.value = "";
-}
-
-async function removeNote(note: NoteMeta) {
-  if (confirmingDelete.value !== note.path) {
-    resetNoteConfirm();
-    confirmingDelete.value = note.path;
-    deleteTimer = window.setTimeout(() => (confirmingDelete.value = ""), 5000);
+function toggleNoteMenu(note: NoteMeta, event: MouseEvent) {
+  if (noteMenuPath.value === note.path) {
+    closeNoteMenu();
     return;
   }
-  resetNoteConfirm();
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  noteMenuStyle.value = {
+    top: `${rect.bottom + 4}px`,
+    left: `${Math.max(8, rect.right - 150)}px`,
+  };
+  noteMenuPath.value = note.path;
+  noteMenuConfirm.value = false;
+}
+
+function closeNoteMenu() {
+  noteMenuPath.value = "";
+  noteMenuConfirm.value = false;
+}
+
+async function removeFromMenu() {
+  const note = notes.value.find((item) => item.path === noteMenuPath.value);
+  if (!note) return;
+  if (!noteMenuConfirm.value) {
+    noteMenuConfirm.value = true;
+    return;
+  }
+  closeNoteMenu();
   error.value = "";
   notice.value = "";
   try {
@@ -310,6 +324,12 @@ function toggleFolderMenu(tag: string, event: MouseEvent) {
 function closeFolderMenu() {
   menuTag.value = "";
   menuConfirm.value = false;
+}
+
+/** 菜单遮罩点击：两个菜单都收起来 */
+function closeMenus() {
+  closeFolderMenu();
+  closeNoteMenu();
 }
 
 /** 「全部」行的菜单哨兵值：只提供新建文件夹 */
@@ -469,7 +489,7 @@ onMounted(() => {
     <p v-if="error" class="alert error">{{ error }}</p>
     <p v-else-if="notice" class="alert ok">{{ notice }}</p>
 
-    <div v-if="menuTag" class="menu-backdrop" @click="closeFolderMenu"></div>
+    <div v-if="menuTag || noteMenuPath" class="menu-backdrop" @click="closeMenus"></div>
     <div v-if="menuTag" class="folder-menu" :style="menuStyle">
       <template v-if="menuTag === ROOT_MENU">
         <button class="menu-item" @click="createFolder">新建文件夹</button>
@@ -480,6 +500,13 @@ onMounted(() => {
           {{ menuConfirm ? "确认删除？" : "删除文件夹" }}
         </button>
       </template>
+    </div>
+    <div v-if="noteMenuPath" class="folder-menu" :style="noteMenuStyle">
+      <button
+        class="menu-item danger"
+        :class="{ confirming: noteMenuConfirm }"
+        @click="removeFromMenu"
+      >{{ noteMenuConfirm ? "确认删除？" : "删除文章" }}</button>
     </div>
 
     <div class="note-layout">
@@ -615,12 +642,11 @@ onMounted(() => {
             <span v-if="note.tags.length" class="note-tags">{{ note.tags.join(" · ") }}</span>
           </button>
           <button
-            class="note-del"
-            :class="{ confirming: confirmingDelete === note.path }"
+            class="note-more"
             type="button"
-            :title="confirmingDelete === note.path ? '再点一次确认删除' : `删除「${note.title}」`"
-            @click.stop="removeNote(note)"
-          >{{ confirmingDelete === note.path ? "确认" : "删除" }}</button>
+            title="文章操作"
+            @click.stop="toggleNoteMenu(note, $event)"
+          >⋯</button>
         </div>
       </aside>
 
@@ -924,6 +950,11 @@ h2 {
   color: #e5484d;
 }
 
+.menu-item.danger.confirming {
+  background: #8f1d21;
+  color: #fff;
+}
+
 .tag-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -988,42 +1019,30 @@ h2 {
   cursor: grabbing;
 }
 
-.note-del {
+.note-more {
   flex-shrink: 0;
-  padding: 3px 7px;
-  border: 1px solid transparent;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  border: none;
   border-radius: 6px;
   background: transparent;
-  color: #e5484d;
-  font-size: 0.72rem;
-  line-height: 1.2;
+  color: var(--text-tertiary);
+  font-size: 0.95rem;
+  line-height: 1;
   opacity: 0.45;
-  transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
 }
 
-.note-row:hover .note-del,
-.note-del:focus-visible {
+.note-row:hover .note-more,
+.note-more:focus-visible {
   opacity: 1;
 }
 
-.note-del:hover,
-.note-del:focus-visible {
-  background: rgba(229, 72, 77, 0.12);
-  border-color: #e5484d;
-}
-
-.note-del.confirming {
-  opacity: 1;
-  border-color: #8f1d21;
-  background: #8f1d21;
-  color: #fff;
-  animation: confirm-pulse 1s ease-in-out infinite;
-}
-
-@keyframes confirm-pulse {
-  50% {
-    opacity: 0.72;
-  }
+.note-more:hover,
+.note-more:focus-visible {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
 }
 
 .tag-row.drop-target {
