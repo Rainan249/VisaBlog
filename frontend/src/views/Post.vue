@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getPostBySlug, getAllPosts, loadPostContent } from "../lib/posts";
+import { getPostBySlug, getAllPosts, loadPostContent, pickRandomPost } from "../lib/posts";
 import type { PostMeta } from "../lib/posts";
 import { renderMarkdown } from "../lib/markdown";
 import hljs from "../lib/highlight";
@@ -33,9 +33,8 @@ const relatedPosts = computed(() => {
 });
 
 function randomPost() {
-  if (allPosts.length === 0) return;
-  const pick = allPosts[Math.floor(Math.random() * allPosts.length)];
-  router.push(`/blog/${pick.slug}`);
+  const pick = pickRandomPost();
+  if (pick) router.push(`/blog/${pick.slug}`);
 }
 
 const post = ref<PostMeta | null>(getPostBySlug(route.params.slug as string));

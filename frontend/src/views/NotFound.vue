@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { getAllPosts } from "../lib/posts";
+import { pickRandomPost } from "../lib/posts";
 
 const router = useRouter();
 
 function randomPost() {
-  const all = getAllPosts();
-  if (all.length === 0) return;
-  const pick = all[Math.floor(Math.random() * all.length)];
-  router.push(`/blog/${pick.slug}`);
+  const pick = pickRandomPost();
+  if (pick) router.push(`/blog/${pick.slug}`);
 }
 
 onMounted(() => {

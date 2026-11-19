@@ -24,6 +24,12 @@ export function getPostBySlug(slug: string): PostMeta | null {
   return allPosts.find((p) => p.slug === slug) ?? null;
 }
 
+/** 随机挑一篇文章；空列表返回 null */
+export function pickRandomPost(posts: PostMeta[] = allPosts): PostMeta | null {
+  if (posts.length === 0) return null;
+  return posts[Math.floor(Math.random() * posts.length)];
+}
+
 /**
  * 正文按需加载：`import.meta.glob` 不 eager，每篇 Markdown 各自成 chunk。
  * 首页 / 归档页只需要元数据，不用再把全部正文拖下来。

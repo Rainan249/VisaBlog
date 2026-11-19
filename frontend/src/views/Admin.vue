@@ -87,10 +87,6 @@ function select(path: string) {
   else selectedImages.value = path;
 }
 
-function switchTab(next: "notes" | "images" | "feedback") {
-  tab.value = next;
-}
-
 async function createCategory() {
   const name = prompt(`在「${selected.value || "根目录"}」下新建分类名称：`)?.trim();
   if (!name) return;
@@ -183,9 +179,9 @@ onUnmounted(() => {
       </header>
 
       <div class="tabs">
-        <button :class="{ active: tab === 'notes' }" @click="switchTab('notes')">笔记</button>
-        <button :class="{ active: tab === 'images' }" @click="switchTab('images')">图片</button>
-        <button :class="{ active: tab === 'feedback' }" @click="switchTab('feedback')">意见</button>
+        <button :class="{ active: tab === 'notes' }" @click="tab = 'notes'">笔记</button>
+        <button :class="{ active: tab === 'images' }" @click="tab = 'images'">图片</button>
+        <button :class="{ active: tab === 'feedback' }" @click="tab = 'feedback'">意见</button>
       </div>
 
       <div class="workspace" :class="{ single: tab === 'feedback' }">

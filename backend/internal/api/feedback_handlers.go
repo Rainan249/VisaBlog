@@ -3,7 +3,6 @@ package api
 import (
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,11 +40,7 @@ func (s *Server) handleCreateFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := s.store.AddFeedback(req)
 	if err != nil {
-		status := http.StatusBadRequest
-		if strings.Contains(err.Error(), "服务器") {
-			status = http.StatusInternalServerError
-		}
-		writeError(w, status, err.Error())
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]string{"id": item.ID})
@@ -54,7 +49,7 @@ func (s *Server) handleCreateFeedback(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleListFeedback(w http.ResponseWriter, _ *http.Request) {
 	items, err := s.store.ListFeedback()
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"feedback": items})
@@ -62,7 +57,7 @@ func (s *Server) handleListFeedback(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleDeleteFeedback(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteFeedback(r.URL.Query().Get("id")); err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

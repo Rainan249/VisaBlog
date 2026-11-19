@@ -13,7 +13,7 @@ func (s *Server) handleTree(w http.ResponseWriter, r *http.Request) {
 	}
 	nodes, err := s.store.Tree(kind)
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tree": nodes})
@@ -37,7 +37,7 @@ func (s *Server) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	}
 	node, err := s.store.CreateCategory(req.Kind, req.Parent, req.Name)
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, node)
@@ -54,7 +54,7 @@ func (s *Server) handleRenameCategory(w http.ResponseWriter, r *http.Request) {
 	}
 	node, err := s.store.RenameCategory(req.Kind, req.Path, req.Name)
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, node)
@@ -66,7 +66,7 @@ func (s *Server) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 		kind = store.KindNotes
 	}
 	if err := s.store.DeleteCategory(kind, r.URL.Query().Get("path")); err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -75,7 +75,7 @@ func (s *Server) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 	notes, err := s.store.ListNotes(r.URL.Query().Get("category"))
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"notes": notes})
@@ -84,7 +84,7 @@ func (s *Server) handleListNotes(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 	note, err := s.store.GetNote(r.URL.Query().Get("path"))
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, note)
@@ -112,7 +112,7 @@ func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 	}
 	note, err := s.store.CreateNote(req.Category, req.Name, req.input())
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, note)
@@ -126,7 +126,7 @@ func (s *Server) handleUpdateNote(w http.ResponseWriter, r *http.Request) {
 	}
 	note, err := s.store.UpdateNote(r.URL.Query().Get("path"), req.input())
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, note)
@@ -134,7 +134,7 @@ func (s *Server) handleUpdateNote(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteNote(r.URL.Query().Get("path")); err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -143,7 +143,7 @@ func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleListImages(w http.ResponseWriter, r *http.Request) {
 	images, err := s.store.ListImages(r.URL.Query().Get("category"))
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"images": images})
@@ -165,7 +165,7 @@ func (s *Server) handleUploadImages(w http.ResponseWriter, r *http.Request) {
 	}
 	images, err := s.store.SaveImages(r.URL.Query().Get("category"), files)
 	if err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"images": images})
@@ -173,7 +173,7 @@ func (s *Server) handleUploadImages(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteImage(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeleteImage(r.URL.Query().Get("path")); err != nil {
-		writeError(w, statusFor(err), err.Error())
+		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

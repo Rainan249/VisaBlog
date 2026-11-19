@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -170,22 +171,8 @@ func uniqueName(dir, name string) string {
 		if _, err := os.Stat(filepath.Join(dir, candidate)); errors.Is(err, os.ErrNotExist) {
 			return candidate
 		}
-		candidate = base + "-" + itoa(i) + ext
+		candidate = base + "-" + strconv.Itoa(i) + ext
 	}
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [8]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
 }
 
 func looksLikeImage(head []byte) bool {

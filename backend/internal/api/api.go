@@ -113,6 +113,11 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// fail 把 store 层错误映射成对应状态码写出，避免每个 handler 重复同一段。
+func fail(w http.ResponseWriter, err error) {
+	writeError(w, statusFor(err), err.Error())
+}
+
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20))
 	dec.DisallowUnknownFields()

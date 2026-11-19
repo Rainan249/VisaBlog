@@ -1,6 +1,5 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type ViteDevServer } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -155,6 +154,29 @@ Sitemap: ${siteUrl}/sitemap.xml
 `;
 }
 
+/**
+ * 开发环境把 /api/xxx 直接回 JSON。
+ * 不加这个中间件，请求会落到 SPA fallback 拿到 HTML。
+ */
+function devJsonMiddleware(
+  server: ViteDevServer,
+  route: string,
+  load: () => Promise<string | null>
+) {
+  server.middlewares.use(route, async (_req, res) => {
+    const body = await load();
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    if (!body) {
+      res.statusCode = 502;
+      res.end(JSON.stringify({ error: `${route} unavailable` }));
+      return;
+    }
+    res.statusCode = 200;
+    res.end(body);
+  });
+}
+
 /** 扫描 public/gallery 目录，自动生成 gallery 数据 */
 function scanGalleryData(): { name: string; subcategories: { name: string; images: string[] }[] }[] {
   const galleryDir = path.join(process.cwd(), "public", "gallery");
@@ -250,44 +272,14 @@ export default defineConfig(({ mode }) => {
       {
         name: "qq-music-dev-api",
         configureServer(server) {
-          server.middlewares.use("/api/qq-music", async (_req, res) => {
-            // maxAgeMs = 0：开发时每次都触发一次后台刷新，但请求本身立刻返回已有缓存，
-            // 不会再出现「第一次请求卡在上游、页面空白」的情况
-            const body = await getQqMusicPayload(qqMusicKey, 0);
-            if (!body) {
-              res.statusCode = 502;
-              res.setHeader("Cache-Control", "no-store");
-              res.setHeader("Content-Type", "application/json; charset=utf-8");
-              res.end(JSON.stringify({ error: "qq-music unavailable" }));
-              return;
-            }
-            res.statusCode = 200;
-            res.setHeader("Cache-Control", "no-store");
-            res.setHeader("Content-Type", "application/json; charset=utf-8");
-            res.end(body);
-          });
+          // maxAgeMs = 0：每次都触发一次后台刷新，但请求立刻返回已有缓存
+          devJsonMiddleware(server, "/api/qq-music", () => getQqMusicPayload(qqMusicKey, 0));
         },
       },
       {
         name: "codetime-dev-api",
         configureServer(server) {
-          // 开发时也走同一份代理逻辑：codetime.dev 没有 CORS 头，
-          // 若不在 dev 里顶掉这个路径，请求会落到 SPA fallback 拿到 HTML，
-          // 徽章就永远只显示 shields.io 兜底那张
-          server.middlewares.use("/api/codetime", async (_req, res) => {
-            const body = await getCodetimePayload();
-            if (!body) {
-              res.statusCode = 502;
-              res.setHeader("Cache-Control", "no-store");
-              res.setHeader("Content-Type", "application/json; charset=utf-8");
-              res.end(JSON.stringify({ error: "codetime unavailable" }));
-              return;
-            }
-            res.statusCode = 200;
-            res.setHeader("Cache-Control", "no-store");
-            res.setHeader("Content-Type", "application/json; charset=utf-8");
-            res.end(body);
-          });
+          devJsonMiddleware(server, "/api/codetime", getCodetimePayload);
         },
       },
       {
@@ -335,12 +327,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    resolve: {
-      alias: {
-        "@": fileURLToPath(new URL("./src", import.meta.url)),
-        buffer: "buffer/",
-      },
-    },
     server: {
       // 后台 API 走本地 Go 服务；/api/qq-music、/api/codetime 由上面的插件中间件优先处理
       proxy: {
@@ -353,9 +339,6 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
-    },
-    define: {
-      global: "globalThis",
     },
   };
 });

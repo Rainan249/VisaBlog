@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import CursorTrail from "../components/CursorTrail.vue";
 import MusicReport from "../components/MusicReport.vue";
 import avatar from "../assets/头像.jpg";
 import { getAllPosts, getAllPostsWithContent } from "../lib/posts";
 import { countChars } from "../lib/text";
+import { useUptime } from "../lib/uptime";
 import { burstConfetti } from "../lib/confetti";
 import {
   siSpringboot,
@@ -26,8 +27,7 @@ import {
   type SimpleIcon,
 } from "simple-icons";
 
-const START_DATE = "2026-07-16T14:30:00";
-const timeText = ref("");
+const { timeText } = useUptime();
 
 const ghStats = ref<{ followers: number | null; repos: number | null }>({
   followers: null,
@@ -243,20 +243,6 @@ const heatmap = computed(() => {
 
 const heatmapCols = computed(() => Math.ceil(heatmap.value.length / 7));
 
-function updateTime() {
-  const start = new Date(START_DATE).getTime();
-  const diff = Date.now() - start;
-
-  const days = Math.floor(diff / (24 * 60 * 60 * 1000));
-  const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-  const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
-  const seconds = Math.floor((diff % (60 * 1000)) / 1000);
-
-  timeText.value = `已运行 ${days} 天 ${hours} 小时 ${minutes} 分 ${seconds} 秒`;
-}
-
-let timer: ReturnType<typeof setInterval> | null = null;
-
 const GH_USER = "Rainan249";
 const GH_ENDPOINTS = [
   `https://api.github.com/users/${GH_USER}`,
@@ -287,14 +273,8 @@ async function loadGhStats() {
 
 onMounted(() => {
   document.title = "ABOUT · Rainan's ink";
-  updateTime();
-  timer = setInterval(updateTime, 1000);
   loadGhStats();
   loadWriteStats();
-});
-
-onUnmounted(() => {
-  if (timer) clearInterval(timer);
 });
 </script>
 

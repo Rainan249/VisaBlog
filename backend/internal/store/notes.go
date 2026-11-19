@@ -47,8 +47,6 @@ func (s *Store) ListNotes(category string) ([]Note, error) {
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() > entries[j].Name() })
-
 	notes := make([]Note, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
@@ -62,7 +60,7 @@ func (s *Store) ListNotes(category string) ([]Note, error) {
 		note.Content = ""
 		notes = append(notes, note)
 	}
-	sort.SliceStable(notes, func(i, j int) bool {
+	sort.Slice(notes, func(i, j int) bool {
 		if notes[i].Date != notes[j].Date {
 			return notes[i].Date > notes[j].Date
 		}
@@ -194,14 +192,16 @@ func writeNote(full string, in NoteInput, fallbackName string) error {
 		return err
 	}
 
+	body := strings.TrimLeft(strings.ReplaceAll(in.Content, "\r\n", "\n"), "\n")
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+
 	var b strings.Builder
 	b.WriteString("---\n")
 	b.Write(head)
 	b.WriteString("---\n\n")
-	b.WriteString(strings.TrimLeft(strings.ReplaceAll(in.Content, "\r\n", "\n"), "\n"))
-	if !strings.HasSuffix(b.String(), "\n") {
-		b.WriteString("\n")
-	}
+	b.WriteString(body)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}

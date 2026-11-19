@@ -16,10 +16,6 @@ const links = [
   { path: "/feedback", label: "反馈" },
 ];
 
-function toggleTheme() {
-  toggle();
-}
-
 function updateCapsule(scrollTop: number) {
   isCapsule.value = capsuleRoutes.has(String(route.name)) && scrollTop > 40;
 }
@@ -83,7 +79,7 @@ onUnmounted(() => {
         </div>
 
         <!-- 主题切换滑块 -->
-        <div class="theme-toggle" @click="toggleTheme" :class="{ dark: isDark }">
+        <div class="theme-toggle" @click="toggle" :class="{ dark: isDark }">
           <div class="toggle-track">
             <div class="toggle-knob">
               <svg v-if="!isDark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

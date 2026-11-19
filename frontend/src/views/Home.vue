@@ -7,7 +7,6 @@ import CursorTrail from "../components/CursorTrail.vue";
 
 const RADIUS = 147;
 const EXPAND_DURATION = 400; // ms
-const START_DATE = "2026-07-16T14:30:00";
 
 const homeRef = ref<HTMLElement | null>(null);
 const pageRef = ref<HTMLElement | null>(null);
@@ -17,7 +16,6 @@ const featuredRef = ref<HTMLElement | null>(null);
 
 const { isDark } = useTheme();
 const featuredPosts = computed<PostMeta[]>(() => getAllPosts().slice(0, 5));
-const timeText = ref("");
 const scrollProgress = ref(0); // 0 = top, 1 = bottom
 const isBottomVisible = ref(false);
 
@@ -118,19 +116,6 @@ function startCollapse() {
   }
 }
 
-function updateTime() {
-  const start = new Date(START_DATE).getTime();
-  const diff = Date.now() - start;
-
-  const days = Math.floor(diff / (24 * 60 * 60 * 1000));
-  const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-  const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
-  const seconds = Math.floor((diff % (60 * 1000)) / 1000);
-
-  timeText.value = `已运行 ${days} 天 ${hours} 小时 ${minutes} 分 ${seconds} 秒`;
-}
-
-let timer: ReturnType<typeof setInterval> | null = null;
 let isSectionScrolling = false;
 let sectionScrollFrame: number | null = null;
 
@@ -337,8 +322,6 @@ function startTyping() {
 
 onMounted(() => {
   document.title = "HOME · Rainan's ink";
-  updateTime();
-  timer = setInterval(updateTime, 1000);
   startTyping();
   fetch("https://v1.hitokoto.cn/?c=i&c=d&c=k&max_length=30")
     .then((res) => (res.ok ? res.json() : null))
@@ -388,7 +371,6 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
-  if (timer) clearInterval(timer);
   if (typeTimer) clearTimeout(typeTimer);
   if (sectionScrollFrame !== null) {
     cancelAnimationFrame(sectionScrollFrame);
