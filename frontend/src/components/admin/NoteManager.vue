@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { adminApi, type NoteMeta, type TreeNode } from "../../lib/adminApi";
+import { adminApi, type NoteMeta } from "../../lib/adminApi";
 import { renderMarkdown } from "../../lib/markdown";
 
 /** 「未打标签」筛选项的哨兵值，避免和真实标签重名 */
@@ -61,37 +61,6 @@ function selectTag(tag: string) {
   activeTag.value = activeTag.value === tag ? "" : tag;
 }
 
-/* 新建笔记的保存目录：默认 posts/ 根目录，也可选已有目录 */
-const directoryTree = ref<TreeNode[]>([]);
-const newCategory = ref("");
-
-const directoryOptions = computed(() => {
-  const paths: string[] = [];
-  const walk = (nodes: TreeNode[]) => {
-    for (const node of nodes) {
-      paths.push(node.path);
-      walk(node.children ?? []);
-    }
-  };
-  walk(directoryTree.value);
-  return paths;
-});
-
-const saveHint = computed(() =>
-  newCategory.value
-    ? `新笔记保存到 posts/${newCategory.value}`
-    : "新笔记保存到 posts/ 根目录"
-);
-
-async function loadDirectories() {
-  try {
-    const { tree } = await adminApi.tree("notes");
-    directoryTree.value = tree;
-  } catch {
-    /* 目录列表只是辅助，失败不影响编辑 */
-  }
-}
-
 function blankForm(): FormState {
   return {
     name: "",
@@ -109,6 +78,18 @@ const tagsArray = computed(() =>
     .map((tag) => tag.trim())
     .filter(Boolean)
 );
+
+/** 与后端一致：保存目录取第一个标签，无标签归入「未分类」 */
+function folderForTag(tag: string): string {
+  const name = tag
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s]+|[.\s]+$/g, "");
+  return name || "未分类";
+}
+
+const saveDir = computed(() => folderForTag(tagsArray.value[0] ?? ""));
+const saveHint = computed(() => `新笔记将保存到 posts/${saveDir.value}`);
 
 async function load() {
   loading.value = true;
@@ -160,8 +141,6 @@ async function save() {
   notice.value = "";
   try {
     const payload = {
-      // 更新时后端按 path 定位，category 只在新建时生效
-      category: editingPath.value ? "" : newCategory.value,
       name: form.value.name || form.value.title,
       title: form.value.title,
       date: form.value.date,
@@ -201,10 +180,7 @@ async function togglePreview() {
   }
 }
 
-onMounted(() => {
-  load();
-  loadDirectories();
-});
+onMounted(load);
 </script>
 
 <template>
@@ -285,15 +261,8 @@ onMounted(() => {
             <span>文件名</span>
             <input v-model="form.name" type="text" placeholder="留空则用标题" :disabled="!!editingPath" />
           </label>
-          <label v-if="!editingPath">
-            <span>保存目录</span>
-            <select v-model="newCategory">
-              <option value="">posts/ 根目录</option>
-              <option v-for="dir in directoryOptions" :key="dir" :value="dir">{{ dir }}</option>
-            </select>
-          </label>
           <label>
-            <span>标签（逗号分隔，第一个作为分类）</span>
+            <span>标签（逗号分隔，第一个作为保存目录）</span>
             <input v-model="form.tags" type="text" placeholder="学习笔记, Go" />
           </label>
           <label class="full">
@@ -555,8 +524,7 @@ h2 {
   grid-column: 1 / -1;
 }
 
-input,
-select {
+input {
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border);
@@ -567,8 +535,7 @@ select {
   outline: none;
 }
 
-input:focus,
-select:focus {
+input:focus {
   border-color: var(--accent);
 }
 

@@ -101,13 +101,12 @@ func (s *Server) handleGetNote(w http.ResponseWriter, r *http.Request) {
 }
 
 type notePayload struct {
-	Category string   `json:"category"`
-	Name     string   `json:"name"`
-	Title    string   `json:"title"`
-	Date     string   `json:"date"`
-	Tags     []string `json:"tags"`
-	Slug     string   `json:"slug"`
-	Content  string   `json:"content"`
+	Name    string   `json:"name"`
+	Title   string   `json:"title"`
+	Date    string   `json:"date"`
+	Tags    []string `json:"tags"`
+	Slug    string   `json:"slug"`
+	Content string   `json:"content"`
 }
 
 func (p notePayload) input() store.NoteInput {
@@ -120,7 +119,7 @@ func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
-	note, err := s.store.CreateNote(req.Category, req.Name, req.input())
+	note, err := s.store.CreateNote(req.Name, req.input())
 	if err != nil {
 		fail(w, err)
 		return

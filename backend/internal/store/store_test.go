@@ -31,7 +31,7 @@ func TestNoteRoundTrip(t *testing.T) {
 	if _, err := st.CreateCategory(KindNotes, "", "学习笔记"); err != nil {
 		t.Fatal(err)
 	}
-	created, err := st.CreateNote("学习笔记", "", NoteInput{
+	created, err := st.CreateNote("", NoteInput{
 		Title:   "Go 入门",
 		Date:    "2026-11-18",
 		Tags:    []string{"学习笔记", "Go"},
@@ -55,7 +55,7 @@ func TestNoteRoundTrip(t *testing.T) {
 		t.Fatalf("正文解析错误: %q", got.Content)
 	}
 
-	updated, err := st.UpdateNote(created.Path, NoteInput{Title: "Go 入门（改）", Tags: []string{"Go"}})
+	updated, err := st.UpdateNote(created.Path, NoteInput{Title: "Go 入门（改）", Tags: []string{"学习笔记", "Go"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,23 +101,22 @@ func TestListAllNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateCategory(KindNotes, "", "学习笔记"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.CreateNote("学习笔记", "a", NoteInput{
+	// 目录由首个标签决定，A 落在 学习笔记/
+	if _, err := st.CreateNote("a", NoteInput{
 		Title: "A", Date: "2026-09-01", Tags: []string{"学习笔记"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateCategory(KindNotes, "学习笔记", "嵌套"); err != nil {
+	// 手工写入嵌套目录的笔记，验证递归扫描
+	nestedDir := filepath.Join(root, "notes", "学习笔记", "嵌套")
+	if err := os.MkdirAll(nestedDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateNote("学习笔记/嵌套", "b", NoteInput{
-		Title: "B", Date: "2026-09-02", Tags: []string{"Go"},
-	}); err != nil {
+	if err := os.WriteFile(filepath.Join(nestedDir, "b.md"), []byte("---\ntitle: B\ndate: 2026-09-02\ntags: [Go]\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateNote("", "", NoteInput{
+	// 无标签的 C 归入 未分类/
+	if _, err := st.CreateNote("c", NoteInput{
 		Title: "C", Date: "2026-09-03",
 	}); err != nil {
 		t.Fatal(err)
@@ -149,6 +148,45 @@ func TestListAllNotes(t *testing.T) {
 	}
 	if notes[0].Tags == nil || len(notes[0].Tags) != 0 {
 		t.Fatalf("无标签笔记的 Tags 应为空数组而不是 nil: %#v", notes[0].Tags)
+	}
+	if notes[0].Path != "未分类/c.md" {
+		t.Fatalf("无标签笔记应归入 未分类/: %s", notes[0].Path)
+	}
+}
+
+func TestNoteDirectoryFollowsTags(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 标签目录不存在时自动创建
+	created, err := st.CreateNote("第一篇", NoteInput{
+		Title: "第一篇", Date: "2026-01-01", Tags: []string{"新标签", "其他"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Path != "新标签/第一篇.md" {
+		t.Fatalf("应按首个标签保存: %s", created.Path)
+	}
+
+	// 改标签后文件跟着移动到新目录
+	moved, err := st.UpdateNote(created.Path, NoteInput{
+		Title: "第一篇", Date: "2026-01-01", Tags: []string{"另一个"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Path != "另一个/第一篇.md" {
+		t.Fatalf("改标签后应移动到新目录: %s", moved.Path)
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "新标签", "第一篇.md")); !os.IsNotExist(err) {
+		t.Fatal("旧目录的文件应被删除")
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "另一个", "第一篇.md")); err != nil {
+		t.Fatal("新目录的文件应存在")
 	}
 }
 

@@ -33,7 +33,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | 笔记 | `../frontend/posts/<首个标签>/<slug>.md` | 直接进入站点内容目录，构建时自动收录 |
 | 图片 | `../frontend/public/uploads/<分类路径>/` | 开发时由 Vite 直接服务，构建时复制到 `dist/uploads` |
 
-笔记目录按 frontmatter 的第一个标签组织（无标签放 `未分类/`），后台按标签浏览时仍会递归扫描全部目录。新建笔记可选保存目录（默认 `posts/` 根目录）；图片分类就是目录层级，任意深度。
+笔记目录按 frontmatter 的第一个标签组织（无标签放 `未分类/`）：新建时目录不存在会自动创建，修改标签时文件会跟着移动；后台按标签浏览时递归扫描全部目录。图片分类就是目录层级，任意深度。
 
 ## API 一览
 
@@ -49,7 +49,7 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 | GET | `/api/admin/notes?category=` | 指定目录的笔记列表 |
 | GET | `/api/admin/notes/all` | 全部笔记（含标签，后台按标签浏览） |
 | GET | `/api/admin/note?path=` | 笔记详情 |
-| POST | `/api/admin/notes` | 新建笔记 |
+| POST | `/api/admin/notes` | 新建笔记（目录取首个标签，不存在会创建） |
 | PUT | `/api/admin/note?path=` | 更新笔记 |
 | DELETE | `/api/admin/note?path=` | 删除笔记 |
 | GET | `/api/admin/images?category=` | 图片列表 |

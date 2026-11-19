@@ -150,13 +150,37 @@ func (s *Store) GetNote(rel string) (Note, error) {
 	}, nil
 }
 
-func (s *Store) CreateNote(category, name string, in NoteInput) (Note, error) {
+// noteDir 决定笔记存放目录：frontmatter 的第一个标签，无标签归入「未分类」。
+func noteDir(tags []string) string {
+	if len(tags) == 0 {
+		return "未分类"
+	}
+	name := strings.Map(func(r rune) rune {
+		switch r {
+		case '/', '\\', '<', '>', ':', '"', '|', '?', '*', 0:
+			return ' '
+		}
+		if r < 0x20 {
+			return ' '
+		}
+		return r
+	}, strings.TrimSpace(tags[0]))
+	name = strings.Join(strings.Fields(name), " ")
+	name = strings.Trim(name, ". ")
+	if name == "" || isReservedWindowsName(name) {
+		return "未分类"
+	}
+	return name
+}
+
+func (s *Store) CreateNote(name string, in NoteInput) (Note, error) {
+	category := noteDir(in.Tags)
 	dir, err := s.resolve(KindNotes, category)
 	if err != nil {
 		return Note{}, err
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return Note{}, ErrNotFound
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return Note{}, err
 	}
 
 	base := strings.TrimSuffix(strings.TrimSpace(name), ".md")
@@ -193,6 +217,29 @@ func (s *Store) UpdateNote(rel string, in NoteInput) (Note, error) {
 		return Note{}, ErrNotFound
 	}
 	base := strings.TrimSuffix(path.Base(rel), ".md")
+
+	// 标签变了就把笔记挪到新标签目录，保证目录与标签一致
+	targetRel := path.Join(noteDir(in.Tags), base+".md")
+	if targetRel != rel {
+		targetFull, err := s.resolve(KindNotes, targetRel)
+		if err != nil {
+			return Note{}, err
+		}
+		if _, err := os.Stat(targetFull); err == nil {
+			return Note{}, ErrExists
+		}
+		if err := os.MkdirAll(filepath.Dir(targetFull), 0o755); err != nil {
+			return Note{}, err
+		}
+		if err := writeNote(targetFull, in, base); err != nil {
+			return Note{}, err
+		}
+		if err := os.Remove(full); err != nil {
+			return Note{}, err
+		}
+		return s.GetNote(targetRel)
+	}
+
 	if err := writeNote(full, in, base); err != nil {
 		return Note{}, err
 	}

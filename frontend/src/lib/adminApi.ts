@@ -40,7 +40,6 @@ export interface ImageItem {
 }
 
 export interface NotePayload {
-  category: string;
   name: string;
   title: string;
   date: string;

@@ -17,7 +17,7 @@ npm run typecheck  # 只跑 vue-tsc
 管理页由 `src/views/Admin.vue` 提供，数据来自同仓库的 Go 后端（`../backend`）：
 
 - 登录：单用户，bcrypt + JWT HttpOnly Cookie
-- 笔记：按标签浏览 + Markdown 编辑/预览，直接写入 `posts/`
+- 笔记：按标签浏览 + Markdown 编辑/预览，按首个标签写入 `posts/<标签>/`
 - 图片：分类树 + 多图上传，写入 `public/uploads/`
 
 本地开发时 Vite 已把 `/api`、`/uploads` 代理到 `http://127.0.0.1:8080`。
