@@ -131,11 +131,14 @@ async function deleteCategory() {
   }
   resetCategoryConfirm();
   try {
-    await adminApi.deleteCategory("images", selected.value, true);
+    await adminApi.deleteCategory("images", selected.value);
     await loadTrees();
     select("");
   } catch (err) {
-    treeError.value = (err as Error).message;
+    treeError.value =
+      (err as { status?: number }).status === 409
+        ? "只能删除空文件夹，请先删掉里面的图片和子分类"
+        : (err as Error).message;
   }
 }
 
@@ -215,7 +218,7 @@ onUnmounted(() => {
               class="mini danger"
               :class="{ confirming: confirmingCategory }"
               :disabled="!selected"
-              :title="selected ? `删除 ${selected} 及其中所有图片和子分类` : ''"
+              :title="selected ? `只能删除空文件夹：${selected}` : ''"
               @click="deleteCategory"
             >
               {{ confirmingCategory ? "确认删除？" : "删除文件夹" }}

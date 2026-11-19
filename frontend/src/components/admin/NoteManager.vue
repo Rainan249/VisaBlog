@@ -332,13 +332,16 @@ async function deleteFolder() {
   error.value = "";
   notice.value = "";
   try {
-    await adminApi.deleteCategory("notes", dir, true);
+    await adminApi.deleteCategory("notes", dir);
     if (editingPath.value?.startsWith(`${dir}/`)) newNote();
     if (activeTag.value === tag) activeTag.value = "";
     await load();
     notice.value = `已删除文件夹 posts/${dir}`;
   } catch (err) {
-    error.value = (err as Error).message;
+    error.value =
+      (err as { status?: number }).status === 409
+        ? "只能删除空文件夹，请先删除或移走里面的文章"
+        : (err as Error).message;
   }
 }
 

@@ -195,7 +195,7 @@ func TestRenameNoteFolderSyncsTags(t *testing.T) {
 	}
 }
 
-func TestDeleteCategoryForce(t *testing.T) {
+func TestDeleteEmptyCategoryOnly(t *testing.T) {
 	root := t.TempDir()
 	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
 	if err != nil {
@@ -207,16 +207,22 @@ func TestDeleteCategoryForce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 非空目录默认拒绝删除
-	if err := st.DeleteCategory(KindNotes, "临时目录", false); !errors.Is(err, ErrNotEmpty) {
+	// 非空目录拒绝删除，里面的文章不能被连带删掉
+	if err := st.DeleteCategory(KindNotes, "临时目录"); !errors.Is(err, ErrNotEmpty) {
 		t.Fatalf("非空目录应返回 ErrNotEmpty，实际: %v", err)
 	}
-	// force 连同文章一起删除
-	if err := st.DeleteCategory(KindNotes, "临时目录", true); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "notes", "临时目录", "A.md")); err != nil {
+		t.Fatal("拒绝删除时文章应保留")
+	}
+	// 清空后可以删除
+	if err := st.DeleteNote("临时目录/A.md"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteCategory(KindNotes, "临时目录"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "notes", "临时目录")); !os.IsNotExist(err) {
-		t.Fatal("强制删除后目录仍存在")
+		t.Fatal("空目录删除后仍存在")
 	}
 
 	// 文章附件目录不允许删除
@@ -224,7 +230,7 @@ func TestDeleteCategoryForce(t *testing.T) {
 	if err := os.MkdirAll(picture, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.DeleteCategory(KindNotes, "Picture", true); !errors.Is(err, ErrInvalidPath) {
+	if err := st.DeleteCategory(KindNotes, "Picture"); !errors.Is(err, ErrInvalidPath) {
 		t.Fatalf("Picture 目录应拒绝删除，实际: %v", err)
 	}
 	// 附件目录不应出现在文章文件夹树里
@@ -238,18 +244,22 @@ func TestDeleteCategoryForce(t *testing.T) {
 		}
 	}
 
-	// 图片分类同样支持强制删除
+	// 图片分类非空同样拒绝，清空后才能删
 	if _, err := st.CreateCategory(KindImages, "", "整删"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "images", "整删", "x.png"), []byte("x"), 0o644); err != nil {
+	img := filepath.Join(root, "images", "整删", "x.png")
+	if err := os.WriteFile(img, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.DeleteCategory(KindImages, "整删", true); err != nil {
+	if err := st.DeleteCategory(KindImages, "整删"); !errors.Is(err, ErrNotEmpty) {
+		t.Fatalf("非空图片分类应返回 ErrNotEmpty，实际: %v", err)
+	}
+	if err := os.Remove(img); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "images", "整删")); !os.IsNotExist(err) {
-		t.Fatal("图片分类强制删除后目录仍存在")
+	if err := st.DeleteCategory(KindImages, "整删"); err != nil {
+		t.Fatal(err)
 	}
 }
 

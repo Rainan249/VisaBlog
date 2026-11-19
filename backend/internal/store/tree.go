@@ -182,8 +182,8 @@ func (s *Store) rewriteTags(dir, oldTag, newTag string) error {
 	})
 }
 
-// DeleteCategory 删除分类目录；force 为 true 时连同目录内的文件和子分类一起删除。
-func (s *Store) DeleteCategory(kind, rel string, force bool) error {
+// DeleteCategory 只能删除空目录；目录里还有图片/文章/子分类时返回 ErrNotEmpty。
+func (s *Store) DeleteCategory(kind, rel string) error {
 	rel = strings.TrimSpace(rel)
 	if rel == "" {
 		return ErrInvalidPath
@@ -195,12 +195,6 @@ func (s *Store) DeleteCategory(kind, rel string, force bool) error {
 	target, err := s.resolve(kind, rel)
 	if err != nil {
 		return err
-	}
-	if _, err := os.Stat(target); err != nil {
-		return ErrNotFound
-	}
-	if force {
-		return os.RemoveAll(target)
 	}
 	entries, err := os.ReadDir(target)
 	if err != nil {
