@@ -201,6 +201,29 @@ function readGalleryOrder(dir: string): Map<string, number> {
   }
 }
 
+/** 读取同一目录下子分类的展示顺序（后台拖拽分类时写入） */
+function readCategoryOrder(dir: string): Map<string, number> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, ".category-order.json"), "utf8"));
+    if (!Array.isArray(raw)) return new Map();
+    return new Map(raw.map((name, index) => [String(name), index]));
+  } catch {
+    return new Map();
+  }
+}
+
+function sortCategoryNames(dir: string, names: string[]): string[] {
+  const rank = readCategoryOrder(dir);
+  return [...names].sort((a, b) => {
+    const ra = rank.get(a);
+    const rb = rank.get(b);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return a.localeCompare(b);
+  });
+}
+
 function sortGalleryImages(dir: string, files: string[]): string[] {
   const rank = readGalleryOrder(dir);
   return [...files].sort((a, b) => {
@@ -223,11 +246,17 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
 
   const result: { name: string; subcategories: { name: string; images: string[] }[] }[] = [];
 
-  for (const categoryEntry of fs.readdirSync(galleryDir, { withFileTypes: true })) {
-    if (!categoryEntry.isDirectory() || categoryEntry.name.startsWith(".")) continue;
+  const categoryNames = sortCategoryNames(
+    galleryDir,
+    fs
+      .readdirSync(galleryDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => entry.name)
+  );
 
-    const categoryPath = path.join(galleryDir, categoryEntry.name);
-    const category = { name: categoryEntry.name, subcategories: [] as { name: string; images: string[] }[] };
+  for (const categoryName of categoryNames) {
+    const categoryPath = path.join(galleryDir, categoryName);
+    const category = { name: categoryName, subcategories: [] as { name: string; images: string[] }[] };
 
     // 根目录的图片作为 name="" 的子分类
     const rootImages = sortGalleryImages(
@@ -239,14 +268,20 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
     if (rootImages.length > 0) {
       category.subcategories.push({
         name: "",
-        images: rootImages.map((f) => `/gallery/${categoryEntry.name}/${f}`),
+        images: rootImages.map((f) => `/gallery/${categoryName}/${f}`),
       });
     }
 
-    for (const subEntry of fs.readdirSync(categoryPath, { withFileTypes: true })) {
-      if (!subEntry.isDirectory() || subEntry.name.startsWith(".")) continue;
+    const subNames = sortCategoryNames(
+      categoryPath,
+      fs
+        .readdirSync(categoryPath, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+        .map((entry) => entry.name)
+    );
 
-      const subPath = path.join(categoryPath, subEntry.name);
+    for (const subName of subNames) {
+      const subPath = path.join(categoryPath, subName);
       const images = sortGalleryImages(
         subPath,
         fs
@@ -256,8 +291,8 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
 
       if (images.length > 0) {
         category.subcategories.push({
-          name: subEntry.name,
-          images: images.map((f) => `/gallery/${categoryEntry.name}/${subEntry.name}/${f}`),
+          name: subName,
+          images: images.map((f) => `/gallery/${categoryName}/${subName}/${f}`),
         });
       }
     }
@@ -291,7 +326,10 @@ export default defineConfig(({ mode }) => {
           server.watcher.add(path.join(process.cwd(), "public", "gallery"));
           const refresh = (file: string) => {
             const isImage = /\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i.test(file);
-            if (!isImage && path.basename(file) !== ".gallery-order.json") return;
+            const isManifest = [".gallery-order.json", ".category-order.json"].includes(
+              path.basename(file)
+            );
+            if (!isImage && !isManifest) return;
             const mod = server.moduleGraph.getModuleById("\0virtual:gallery-data");
             if (mod) server.moduleGraph.invalidateModule(mod);
             // 只通知相册页刷新，不做整页 full-reload：后台上传/拖拽时会把自己的页面刷掉

@@ -122,6 +122,13 @@ export const adminApi = {
       body: JSON.stringify({ kind, path, name }),
     });
   },
+  /** 保存同一父级下子分类的展示顺序 */
+  reorderCategories(kind: string, parent: string, order: string[]) {
+    return request<{ status: string }>("/categories/order", {
+      method: "PUT",
+      body: JSON.stringify({ kind, parent, order }),
+    });
+  },
   /** 只能删除空目录，目录非空时后端返回 409 */
   deleteCategory(kind: string, path: string) {
     return request<{ status: string }>(`/categories${query({ kind, path })}`, {

@@ -333,6 +333,70 @@ func TestNoteFolderOrder(t *testing.T) {
 	}
 }
 
+func TestCategoryOrder(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"甲", "乙", "丙"} {
+		if _, err := st.CreateCategory(KindImages, "", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func(nodes []*Node) string {
+		out := make([]string, len(nodes))
+		for i, node := range nodes {
+			out[i] = node.Name
+		}
+		return strings.Join(out, ",")
+	}
+
+	// 不存在和重复的名称会被忽略
+	if err := st.ReorderCategories(KindImages, "", []string{"丙", "不存在", "甲", "丙"}); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := st.Tree(KindImages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(tree); got != "丙,甲,乙" {
+		t.Fatalf("分类顺序未生效: %s", got)
+	}
+
+	// 改名后保留位置
+	if _, err := st.RenameCategory(KindImages, "丙", "丁"); err != nil {
+		t.Fatal(err)
+	}
+	tree, _ = st.Tree(KindImages)
+	if got := names(tree); got != "丁,甲,乙" {
+		t.Fatalf("改名后顺序应保留: %s", got)
+	}
+
+	// 删除后从清单里移除
+	if err := st.DeleteCategory(KindImages, "甲"); err != nil {
+		t.Fatal(err)
+	}
+	tree, _ = st.Tree(KindImages)
+	if got := names(tree); got != "丁,乙" {
+		t.Fatalf("删除后顺序错误: %s", got)
+	}
+
+	// 子分类同样按清单排序
+	for _, name := range []string{"一", "二"} {
+		if _, err := st.CreateCategory(KindImages, "丁", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.ReorderCategories(KindImages, "丁", []string{"二", "一"}); err != nil {
+		t.Fatal(err)
+	}
+	tree, _ = st.Tree(KindImages)
+	if got := names(tree[0].Children); got != "二,一" {
+		t.Fatalf("子分类顺序未生效: %s", got)
+	}
+}
+
 func TestGalleryReorderAndMove(t *testing.T) {
 	root := t.TempDir()
 	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))

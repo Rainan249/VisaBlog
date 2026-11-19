@@ -82,29 +82,45 @@ async function loadTrees() {
 
 function select(path: string) {
   selectedImages.value = path;
-  resetCategoryConfirm();
+  closeCatMenu();
+}
+
+/* 分类行右侧「⋯」菜单：新建子分类 / 重命名 / 删除（删除需二次确认） */
+const CAT_ROOT = "__root__";
+const catMenu = ref("");
+const catMenuConfirm = ref(false);
+const catMenuStyle = ref({ top: "0px", left: "0px" });
+
+function toggleCatMenu(path: string, event: MouseEvent) {
+  if (catMenu.value === path) {
+    closeCatMenu();
+    return;
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  catMenuStyle.value = {
+    top: `${rect.bottom + 4}px`,
+    left: `${Math.max(8, rect.right - 160)}px`,
+  };
+  catMenu.value = path;
+  catMenuConfirm.value = false;
+}
+
+function onCategoryMenu(payload: { node: TreeNode; event: MouseEvent }) {
+  toggleCatMenu(payload.node.path, payload.event);
+}
+
+function closeCatMenu() {
+  catMenu.value = "";
+  catMenuConfirm.value = false;
 }
 
 async function createCategory() {
-  const name = prompt(`在「${selected.value || "根目录"}」下新建分类名称：`)?.trim();
+  const parent = catMenu.value === CAT_ROOT ? "" : catMenu.value;
+  closeCatMenu();
+  const name = prompt(`在「${parent || "根目录"}」下新建分类名称：`)?.trim();
   if (!name) return;
   try {
-    await adminApi.createCategory("images", selected.value, name);
-    await loadTrees();
-    select(selected.value ? `${selected.value}/${name}` : name);
-  } catch (err) {
-    treeError.value = (err as Error).message;
-  }
-}
-
-async function renameCategory() {
-  if (!selected.value) return;
-  const current = selected.value.split("/").pop() ?? "";
-  const name = prompt("新的分类名称：", current)?.trim();
-  if (!name || name === current) return;
-  try {
-    await adminApi.renameCategory("images", selected.value, name);
-    const parent = selected.value.split("/").slice(0, -1).join("/");
+    await adminApi.createCategory("images", parent, name);
     await loadTrees();
     select(parent ? `${parent}/${name}` : name);
   } catch (err) {
@@ -112,26 +128,34 @@ async function renameCategory() {
   }
 }
 
-/* 删除文件夹：第一次点击进入确认，再点一次连同里面的图片/子分类一起删除 */
-const confirmingCategory = ref(false);
-let categoryConfirmTimer = 0;
-
-function resetCategoryConfirm() {
-  window.clearTimeout(categoryConfirmTimer);
-  confirmingCategory.value = false;
+async function renameCategory() {
+  if (!catMenu.value || catMenu.value === CAT_ROOT) return;
+  const path = catMenu.value;
+  closeCatMenu();
+  const current = path.split("/").pop() ?? "";
+  const name = prompt("新的分类名称：", current)?.trim();
+  if (!name || name === current) return;
+  try {
+    await adminApi.renameCategory("images", path, name);
+    const parent = path.split("/").slice(0, -1).join("/");
+    await loadTrees();
+    select(parent ? `${parent}/${name}` : name);
+  } catch (err) {
+    treeError.value = (err as Error).message;
+  }
 }
 
 async function deleteCategory() {
-  if (!selected.value) return;
-  if (!confirmingCategory.value) {
-    confirmingCategory.value = true;
-    window.clearTimeout(categoryConfirmTimer);
-    categoryConfirmTimer = window.setTimeout(() => (confirmingCategory.value = false), 5000);
+  if (!catMenu.value || catMenu.value === CAT_ROOT) return;
+  // 第一次点击进入确认，再点一次才真正删除
+  if (!catMenuConfirm.value) {
+    catMenuConfirm.value = true;
     return;
   }
-  resetCategoryConfirm();
+  const path = catMenu.value;
+  closeCatMenu();
   try {
-    await adminApi.deleteCategory("images", selected.value);
+    await adminApi.deleteCategory("images", path);
     await loadTrees();
     select("");
   } catch (err) {
@@ -139,6 +163,16 @@ async function deleteCategory() {
       (err as { status?: number }).status === 409
         ? "只能删除空文件夹，请先删掉里面的图片和子分类"
         : (err as Error).message;
+  }
+}
+
+async function reorderCategory(payload: { parent: string; order: string[] }) {
+  treeError.value = "";
+  try {
+    await adminApi.reorderCategories("images", payload.parent, payload.order);
+    await loadTrees();
+  } catch (err) {
+    treeError.value = (err as Error).message;
   }
 }
 
@@ -202,28 +236,30 @@ onUnmounted(() => {
 
       <div class="workspace" :class="{ single: tab !== 'images' }">
         <aside v-if="tab === 'images'" class="sidebar">
-          <button class="root-item" :class="{ active: selected === '' }" @click="select('')">
-            根目录
-          </button>
+          <div class="root-row">
+            <button class="root-item" :class="{ active: selected === '' }" @click="select('')">
+              根目录
+            </button>
+            <button
+              class="row-more"
+              type="button"
+              title="新建分类"
+              @click.stop="toggleCatMenu(CAT_ROOT, $event)"
+            >⋯</button>
+          </div>
 
           <div class="tree-scroll">
             <p v-if="tree.length === 0" class="empty">还没有分类</p>
-            <CategoryTree :nodes="tree" :selected="selected" @select="select" @drop="moveImageTo" />
+            <CategoryTree
+              :nodes="tree"
+              :selected="selected"
+              @select="select"
+              @drop="moveImageTo"
+              @reorder="reorderCategory"
+              @menu="onCategoryMenu"
+            />
           </div>
 
-          <div class="cat-actions">
-            <button class="mini" @click="createCategory">+ 子分类</button>
-            <button class="mini" :disabled="!selected" @click="renameCategory">重命名</button>
-            <button
-              class="mini danger"
-              :class="{ confirming: confirmingCategory }"
-              :disabled="!selected"
-              :title="selected ? `只能删除空文件夹：${selected}` : ''"
-              @click="deleteCategory"
-            >
-              {{ confirmingCategory ? "确认删除？" : "删除文件夹" }}
-            </button>
-          </div>
           <p v-if="treeError" class="error small">{{ treeError }}</p>
         </aside>
 
@@ -237,6 +273,22 @@ onUnmounted(() => {
           />
           <FeedbackManager v-else />
         </main>
+      </div>
+
+      <div v-if="catMenu" class="menu-backdrop" @click="closeCatMenu"></div>
+      <div v-if="catMenu" class="cat-menu" :style="catMenuStyle">
+        <button class="cat-menu-item" @click="createCategory">
+          {{ catMenu === CAT_ROOT ? "新建分类" : "新建子分类" }}
+        </button>
+        <template v-if="catMenu !== CAT_ROOT">
+          <button class="cat-menu-item" @click="renameCategory">重命名分类</button>
+          <button
+            class="cat-menu-item danger"
+            :class="{ confirming: catMenuConfirm }"
+            :title="`只能删除空文件夹：${catMenu}`"
+            @click="deleteCategory"
+          >{{ catMenuConfirm ? "确认删除？" : "删除分类" }}</button>
+        </template>
       </div>
     </template>
   </div>
@@ -431,7 +483,15 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+.root-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .root-item {
+  flex: 1;
+  min-width: 0;
   padding: 7px 10px;
   border: none;
   border-radius: 7px;
@@ -447,6 +507,32 @@ onUnmounted(() => {
   color: var(--accent);
 }
 
+.row-more {
+  flex-shrink: 0;
+  width: 24px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.root-row:hover .row-more,
+.row-more:focus-visible {
+  opacity: 1;
+}
+
+.row-more:hover,
+.row-more:focus-visible {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
 .tree-scroll {
   max-height: 58vh;
   overflow: auto;
@@ -459,46 +545,52 @@ onUnmounted(() => {
   font-size: 0.8rem;
 }
 
-.cat-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
 }
 
-.mini {
-  padding: 5px 10px;
+.cat-menu {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.cat-menu-item {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
+  text-align: left;
 }
 
-.mini:hover:not(:disabled) {
-  border-color: var(--accent);
+.cat-menu-item:hover {
+  background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent);
 }
 
-.mini:disabled {
-  opacity: 0.45;
-}
-
-.mini.danger:hover:not(:disabled) {
-  border-color: #e5484d;
+.cat-menu-item.danger {
   color: #e5484d;
 }
 
-.mini.danger.confirming {
-  border-color: #8f1d21;
-  background: #8f1d21;
-  color: #fff;
-  animation: confirm-pulse 1s ease-in-out infinite;
+.cat-menu-item.danger:hover {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
 }
 
-@keyframes confirm-pulse {
-  50% {
-    opacity: 0.72;
-  }
+.cat-menu-item.danger.confirming {
+  background: #8f1d21;
+  color: #fff;
 }
 
 .content {

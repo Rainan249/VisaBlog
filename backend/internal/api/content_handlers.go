@@ -60,6 +60,26 @@ func (s *Server) handleRenameCategory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, node)
 }
 
+func (s *Server) handleReorderCategories(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Kind   string   `json:"kind"`
+		Parent string   `json:"parent"`
+		Order  []string `json:"order"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if req.Kind == "" {
+		req.Kind = store.KindImages
+	}
+	if err := s.store.ReorderCategories(req.Kind, req.Parent, req.Order); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func (s *Server) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
 	if kind == "" {

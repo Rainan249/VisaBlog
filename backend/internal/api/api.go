@@ -35,6 +35,7 @@ func New(cfg config.Config, st *store.Store, am *auth.Manager) http.Handler {
 	mux.Handle("POST /api/admin/categories", protected(s.handleCreateCategory))
 	mux.Handle("PATCH /api/admin/categories", protected(s.handleRenameCategory))
 	mux.Handle("DELETE /api/admin/categories", protected(s.handleDeleteCategory))
+	mux.Handle("PUT /api/admin/categories/order", protected(s.handleReorderCategories))
 	mux.Handle("GET /api/admin/notes", protected(s.handleListNotes))
 	mux.Handle("GET /api/admin/notes/all", protected(s.handleListAllNotes))
 	mux.Handle("GET /api/admin/note", protected(s.handleGetNote))

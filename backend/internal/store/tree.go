@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path"
@@ -8,6 +9,50 @@ import (
 	"sort"
 	"strings"
 )
+
+// categoryOrderFile 记录同层子分类的展示顺序（JSON 数组，按目录名）。
+const categoryOrderFile = ".category-order.json"
+
+func readCategoryOrder(dir string) []string {
+	raw, err := os.ReadFile(filepath.Join(dir, categoryOrderFile))
+	if err != nil {
+		return nil
+	}
+	var order []string
+	if json.Unmarshal(raw, &order) != nil {
+		return nil
+	}
+	return order
+}
+
+func writeCategoryOrder(dir string, names []string) error {
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, categoryOrderFile), raw, 0o644)
+}
+
+// sortNodesByOrder 按清单顺序排列子分类，清单外的按名称升序。
+func sortNodesByOrder(nodes []*Node, order []string) {
+	rank := make(map[string]int, len(order))
+	for i, name := range order {
+		if _, ok := rank[name]; !ok {
+			rank[name] = i
+		}
+	}
+	sort.SliceStable(nodes, func(i, j int) bool {
+		ri, oki := rank[nodes[i].Name]
+		rj, okj := rank[nodes[j].Name]
+		if oki && okj {
+			return ri < rj
+		}
+		if oki != okj {
+			return oki
+		}
+		return nodes[i].Name < nodes[j].Name
+	})
+}
 
 // Node 是分类树节点（只包含目录）。Count 是相册分类内图片总数（含子分类）。
 type Node struct {
@@ -73,6 +118,7 @@ func walkTree(dir, rel string) ([]*Node, int, error) {
 		direct += total
 		nodes = append(nodes, &Node{Name: entry.Name(), Path: childRel, Count: total, Children: children})
 	}
+	sortNodesByOrder(nodes, readCategoryOrder(dir))
 	return nodes, direct, nil
 }
 
@@ -123,6 +169,9 @@ func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 		return nil, err
 	}
 	parent := path.Dir(rel)
+	if parent == "." {
+		parent = ""
+	}
 	newRel := path.Join(parent, newName)
 	dst, err := s.resolve(kind, newRel)
 	if err != nil {
@@ -148,7 +197,74 @@ func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 		// 保留侧边栏里的排序位置
 		s.renameFolderInOrder(path.Base(rel), newName)
 	}
+	// 同级分类的排序清单里也改名，位置不变
+	if parentDir, err := s.resolve(kind, parent); err == nil {
+		renameCategoryInOrder(parentDir, path.Base(rel), newName)
+	}
 	return &Node{Name: newName, Path: newRel, Children: []*Node{}}, nil
+}
+
+// ReorderCategories 保存同一父级下子分类的展示顺序；不存在或重复的目录名会被忽略。
+func (s *Store) ReorderCategories(kind, parent string, order []string) error {
+	dir, err := s.resolve(kind, parent)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return ErrNotFound
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ErrNotFound
+	}
+	existing := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
+			existing[entry.Name()] = true
+		}
+	}
+	clean := make([]string, 0, len(order))
+	seen := make(map[string]bool, len(order))
+	for _, name := range order {
+		if existing[name] && !seen[name] {
+			clean = append(clean, name)
+			seen[name] = true
+		}
+	}
+	return writeCategoryOrder(dir, clean)
+}
+
+func renameCategoryInOrder(dir, oldName, newName string) {
+	order := readCategoryOrder(dir)
+	if len(order) == 0 {
+		return
+	}
+	changed := false
+	for i, name := range order {
+		if name == oldName {
+			order[i] = newName
+			changed = true
+		}
+	}
+	if changed {
+		_ = writeCategoryOrder(dir, order)
+	}
+}
+
+func removeCategoryFromOrder(dir, name string) {
+	order := readCategoryOrder(dir)
+	if len(order) == 0 {
+		return
+	}
+	clean := make([]string, 0, len(order))
+	for _, item := range order {
+		if item != name {
+			clean = append(clean, item)
+		}
+	}
+	if len(clean) != len(order) {
+		_ = writeCategoryOrder(dir, clean)
+	}
 }
 
 // rewriteTags 把目录内笔记的旧标签改成新标签，保证侧边栏标签和目录名一致。
@@ -205,5 +321,9 @@ func (s *Store) DeleteCategory(kind, rel string) error {
 	if len(entries) > 0 {
 		return ErrNotEmpty
 	}
-	return os.Remove(target)
+	if err := os.Remove(target); err != nil {
+		return err
+	}
+	removeCategoryFromOrder(filepath.Dir(target), path.Base(rel))
+	return nil
 }

@@ -122,24 +122,38 @@ async function moveTo(category: string) {
 
 defineExpose({ moveTo });
 
-/** 第一次点删除只进入确认状态，再点一下才真正删除 */
-const confirming = ref("");
-let confirmTimer = 0;
+/* 卡片右上角「⋯」菜单：点开后还要再确认一次才删除 */
+const menuPath = ref("");
+const menuConfirm = ref(false);
+const menuStyle = ref({ top: "0px", left: "0px" });
 
-function resetConfirm() {
-  window.clearTimeout(confirmTimer);
-  confirming.value = "";
-}
-
-async function remove(image: ImageItem) {
-  if (confirming.value !== image.path) {
-    confirming.value = image.path;
-    window.clearTimeout(confirmTimer);
-    // 5 秒内没有再次点击就恢复成普通删除按钮
-    confirmTimer = window.setTimeout(resetConfirm, 5000);
+function toggleMenu(image: ImageItem, event: MouseEvent) {
+  if (menuPath.value === image.path) {
+    closeMenu();
     return;
   }
-  resetConfirm();
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  menuStyle.value = {
+    top: `${rect.bottom + 4}px`,
+    left: `${Math.max(8, rect.right - 140)}px`,
+  };
+  menuPath.value = image.path;
+  menuConfirm.value = false;
+}
+
+function closeMenu() {
+  menuPath.value = "";
+  menuConfirm.value = false;
+}
+
+async function removeFromMenu() {
+  const image = images.value.find((item) => item.path === menuPath.value);
+  if (!image) return;
+  if (!menuConfirm.value) {
+    menuConfirm.value = true;
+    return;
+  }
+  closeMenu();
   try {
     await adminApi.deleteImage(image.path);
     // 先从列表移除，再静默同步，避免整块网格闪一下
@@ -160,7 +174,7 @@ function formatSize(bytes: number) {
 watch(
   () => props.category,
   () => {
-    resetConfirm();
+    closeMenu();
     load();
   },
   { immediate: true }
@@ -206,29 +220,37 @@ onMounted(() => {
         :key="image.path"
         class="card"
         :class="{ dragging: dragFrom === index }"
-        draggable="true"
-        @dragstart="onDragStart($event, image, index)"
         @dragover="onDragOver"
         @drop="onDrop($event, index)"
-        @dragend="dragFrom = null"
       >
-        <div class="thumb">
+        <div
+          class="thumb"
+          draggable="true"
+          @dragstart="onDragStart($event, image, index)"
+          @dragend="dragFrom = null"
+        >
           <img :src="image.url" :alt="image.name" loading="lazy" />
+          <button
+            class="card-more"
+            type="button"
+            title="图片操作"
+            @click.stop="toggleMenu(image, $event)"
+          >⋯</button>
         </div>
         <figcaption>
           <span class="name" :title="image.name">{{ image.name }}</span>
           <span class="meta">{{ formatSize(image.size) }}</span>
         </figcaption>
-        <div class="card-actions">
-          <button
-            class="mini danger"
-            :class="{ confirming: confirming === image.path }"
-            @click="remove(image)"
-          >
-            {{ confirming === image.path ? "确认删除？" : "删除" }}
-          </button>
-        </div>
       </figure>
+    </div>
+
+    <div v-if="menuPath" class="menu-backdrop" @click="closeMenu"></div>
+    <div v-if="menuPath" class="img-menu" :style="menuStyle">
+      <button
+        class="img-menu-item danger"
+        :class="{ confirming: menuConfirm }"
+        @click="removeFromMenu"
+      >{{ menuConfirm ? "确认删除？" : "删除图片" }}</button>
     </div>
   </div>
 </template>
@@ -318,27 +340,60 @@ h2 {
 }
 
 .card {
+  position: relative;
   margin: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
   background: var(--card-bg);
-  cursor: grab;
   transition: border-color 0.15s, opacity 0.15s;
 }
 
 .card.dragging {
   opacity: 0.45;
-  cursor: grabbing;
 }
 
 .thumb {
+  position: relative;
   aspect-ratio: 4 / 3;
   background: var(--bg-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  cursor: grab;
+}
+
+.card.dragging .thumb {
+  cursor: grabbing;
+}
+
+.card-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0.55;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.card:hover .card-more,
+.card-more:focus-visible {
+  opacity: 1;
+}
+
+.card-more:hover,
+.card-more:focus-visible {
+  background: rgba(0, 0, 0, 0.75);
+  opacity: 1;
 }
 
 .thumb img {
@@ -367,54 +422,51 @@ figcaption {
   color: var(--text-tertiary);
 }
 
-.card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 10px 10px;
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
 }
 
-.mini {
-  padding: 3px 8px;
+.img-menu {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
   border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.img-menu-item {
+  padding: 8px 10px;
+  border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--text-tertiary);
-  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  text-align: left;
 }
 
-.card-actions .mini {
-  flex: 1;
-  padding: 8px 12px;
-  font-size: 0.82rem;
-}
-
-.mini:hover {
-  border-color: var(--accent);
+.img-menu-item:hover {
+  background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent);
 }
 
-.mini.danger {
-  border-color: #e5484d;
-  background: #e5484d;
-  color: #fff;
+.img-menu-item.danger {
+  color: #e5484d;
 }
 
-.mini.danger:hover {
-  border-color: #c93a3f;
-  background: #c93a3f;
-  color: #fff;
+.img-menu-item.danger:hover {
+  background: rgba(229, 72, 77, 0.1);
+  color: #e5484d;
 }
 
-.mini.danger.confirming {
-  border-color: #8f1d21;
+.img-menu-item.danger.confirming {
   background: #8f1d21;
-  animation: confirm-pulse 1s ease-in-out infinite;
-}
-
-@keyframes confirm-pulse {
-  50% {
-    opacity: 0.72;
-  }
+  color: #fff;
 }
 </style>
