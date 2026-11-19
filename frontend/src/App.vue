@@ -12,6 +12,10 @@ if (import.meta.hot) {
   import.meta.hot.on("post:update", () => {
     if (route.name !== "admin") window.location.reload();
   });
+  // 后台拖动文件夹排序后，前台标签行要跟着变
+  import.meta.hot.on("folder:update", () => {
+    if (route.name !== "admin") window.location.reload();
+  });
 }
 </script>
 

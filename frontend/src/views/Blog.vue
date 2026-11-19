@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from "vue";
 import type Fuse from "fuse.js";
-import { getAllPosts, getAllPostsWithContent, groupByYearMonth } from "../lib/posts";
+import {
+  getAllPosts,
+  getAllPostsWithContent,
+  getFolderOrder,
+  groupByYearMonth,
+} from "../lib/posts";
 import type { PostMeta } from "../lib/posts";
 import { stripMarkdown } from "../lib/text";
 import CursorTrail from "../components/CursorTrail.vue";
@@ -18,7 +23,13 @@ const searchQuery = ref("");
 const tags = computed(() => {
   const set = new Set<string>();
   allPosts.forEach((p) => p.tags.forEach((t) => set.add(t)));
-  return Array.from(set).sort();
+  // 标签行跟随后台文件夹的拖拽顺序，清单外的标签按名称排在后面
+  const order = getFolderOrder();
+  const rank = (tag: string) => {
+    const index = order.indexOf(tag);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return Array.from(set).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 });
 
 /* ===== 全文搜索（fuse.js 懒加载） ===== */

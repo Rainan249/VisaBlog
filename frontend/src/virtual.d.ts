@@ -1,3 +1,9 @@
+declare module "virtual:folder-order" {
+  /** 后台保存的文章文件夹顺序（目录名列表） */
+  const order: string[];
+  export default order;
+}
+
 declare module "virtual:post-meta" {
   import type { PostMeta } from "./lib/posts";
   const posts: PostMeta[];

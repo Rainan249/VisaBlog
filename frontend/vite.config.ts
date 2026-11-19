@@ -178,6 +178,18 @@ function devJsonMiddleware(
   });
 }
 
+/** 读取后台保存的文章文件夹顺序（拖拽排序时写入 posts/.folders-order.json） */
+function readNoteFolderOrder(): string[] {
+  try {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), POSTS_DIR, ".folders-order.json"), "utf8")
+    );
+    return Array.isArray(raw) ? raw.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** 读取分类内的展示顺序清单（后台拖拽排序时写入） */
 function readGalleryOrder(dir: string): Map<string, number> {
   try {
@@ -309,6 +321,31 @@ export default defineConfig(({ mode }) => {
             const mod = server.moduleGraph.getModuleById("\0virtual:post-meta");
             if (mod) server.moduleGraph.invalidateModule(mod);
             server.ws.send({ type: "custom", event: "post:update", data: {} });
+          };
+          server.watcher.on("add", refresh);
+          server.watcher.on("unlink", refresh);
+          server.watcher.on("change", refresh);
+        },
+      },
+      {
+        name: "virtual-folder-order",
+        resolveId(id) {
+          if (id === "virtual:folder-order") return "\0" + id;
+        },
+        load(id) {
+          if (id === "\0virtual:folder-order") {
+            return `export default ${JSON.stringify(readNoteFolderOrder())}`;
+          }
+        },
+        configureServer(server) {
+          // 后台调整文件夹顺序后让前台标签行跟着变
+          server.watcher.add(path.join(process.cwd(), POSTS_DIR));
+          const refresh = (file: string) => {
+            if (path.basename(file) !== ".folders-order.json") return;
+            const mod = server.moduleGraph.getModuleById("\0virtual:folder-order");
+            if (mod) server.moduleGraph.invalidateModule(mod);
+            // 后台拖动时不能整页刷掉后台，只让前台页面自己刷新
+            server.ws.send({ type: "custom", event: "folder:update", data: {} });
           };
           server.watcher.on("add", refresh);
           server.watcher.on("unlink", refresh);

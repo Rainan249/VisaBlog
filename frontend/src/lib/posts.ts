@@ -1,4 +1,5 @@
 import postMeta from "virtual:post-meta";
+import folderOrder from "virtual:folder-order";
 
 export interface PostMeta {
   slug: string;
@@ -18,6 +19,11 @@ const allPosts = postMeta as PostMeta[];
 
 export function getAllPosts(): PostMeta[] {
   return allPosts;
+}
+
+/** 后台里拖动保存的文章文件夹顺序（目录名），用于前台标签行的展示顺序 */
+export function getFolderOrder(): string[] {
+  return folderOrder as string[];
 }
 
 export function getPostBySlug(slug: string): PostMeta | null {
