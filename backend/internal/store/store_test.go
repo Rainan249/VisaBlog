@@ -227,6 +227,16 @@ func TestDeleteCategoryForce(t *testing.T) {
 	if err := st.DeleteCategory(KindNotes, "Picture", true); !errors.Is(err, ErrInvalidPath) {
 		t.Fatalf("Picture 目录应拒绝删除，实际: %v", err)
 	}
+	// 附件目录不应出现在文章文件夹树里
+	tree, err := st.Tree(KindNotes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range tree {
+		if node.Name == "Picture" {
+			t.Fatal("文章文件夹树不应包含 Picture")
+		}
+	}
 
 	// 图片分类同样支持强制删除
 	if _, err := st.CreateCategory(KindImages, "", "整删"); err != nil {

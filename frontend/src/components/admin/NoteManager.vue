@@ -52,6 +52,16 @@ const untaggedCount = computed(
   () => notes.value.filter((note) => note.tags.length === 0).length
 );
 
+/** 目录存在但还没有对应标签的文件夹（新建的目录也要能看到） */
+const folderOnly = computed(() =>
+  [...noteFolders.value]
+    .filter(
+      (name) =>
+        name !== "未分类" && !tags.value.some(([tag]) => folderForTag(tag) === name)
+    )
+    .sort((a, b) => a.localeCompare(b, "zh-CN"))
+);
+
 const heading = computed(() => {
   if (activeTag.value === UNTAGGED) return "未打标签";
   return activeTag.value || "全部文章";
@@ -80,9 +90,15 @@ const tagsArray = computed(() =>
 
 /* 标签只能从已有标签里选：下拉框挑选，选中后变成可移除的小标签 */
 const tagPick = ref("");
-const availableTags = computed(() =>
-  tags.value.map(([tag]) => tag).filter((tag) => !tagsArray.value.includes(tag))
-);
+const availableTags = computed(() => {
+  const names = new Set(tags.value.map(([tag]) => tag));
+  for (const folder of noteFolders.value) {
+    if (folder !== "未分类") names.add(folder);
+  }
+  return [...names]
+    .filter((name) => !tagsArray.value.includes(name))
+    .sort((a, b) => a.localeCompare(b, "zh-CN"));
+});
 
 function addTag() {
   const tag = tagPick.value;
@@ -268,6 +284,24 @@ function closeFolderMenu() {
   menuConfirm.value = false;
 }
 
+/** 「全部」行的菜单哨兵值：只提供新建文件夹 */
+const ROOT_MENU = "__root__";
+
+async function createFolder() {
+  closeFolderMenu();
+  const name = window.prompt("新建文件夹名称：")?.trim();
+  if (!name) return;
+  error.value = "";
+  notice.value = "";
+  try {
+    await adminApi.createCategory("notes", "", name);
+    await load();
+    notice.value = `已创建文件夹 ${name}`;
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
+}
+
 async function renameFolder() {
   const tag = menuTag.value;
   const oldDir = folderOf(tag);
@@ -342,22 +376,35 @@ onMounted(() => {
 
     <div v-if="menuTag" class="menu-backdrop" @click="closeFolderMenu"></div>
     <div v-if="menuTag" class="folder-menu" :style="menuStyle">
-      <button class="menu-item" @click="renameFolder">重命名文件夹</button>
-      <button class="menu-item danger" @click="deleteFolder">
-        {{ menuConfirm ? "确认删除？" : "删除文件夹" }}
-      </button>
+      <template v-if="menuTag === ROOT_MENU">
+        <button class="menu-item" @click="createFolder">新建文件夹</button>
+      </template>
+      <template v-else>
+        <button class="menu-item" @click="renameFolder">重命名文件夹</button>
+        <button class="menu-item danger" @click="deleteFolder">
+          {{ menuConfirm ? "确认删除？" : "删除文件夹" }}
+        </button>
+      </template>
     </div>
 
     <div class="note-layout">
       <aside class="tag-list">
-        <button
-          class="tag-item"
-          :class="{ active: activeTag === '' }"
-          @click="activeTag = ''"
-        >
-          <span class="tag-name">全部</span>
-          <span class="tag-count">{{ notes.length }}</span>
-        </button>
+        <div class="tag-row">
+          <button
+            class="tag-item"
+            :class="{ active: activeTag === '' }"
+            @click="selectTag('')"
+          >
+            <span class="tag-name">全部</span>
+            <span class="tag-count">{{ notes.length }}</span>
+          </button>
+          <button
+            class="tag-more"
+            type="button"
+            title="文件夹操作"
+            @click.stop="toggleFolderMenu(ROOT_MENU, $event)"
+          >⋯</button>
+        </div>
         <div v-for="[tag, count] in tags" :key="tag" class="tag-row">
           <button
             class="tag-item"
@@ -373,6 +420,22 @@ onMounted(() => {
             type="button"
             title="文件夹操作"
             @click.stop="toggleFolderMenu(tag, $event)"
+          >⋯</button>
+        </div>
+        <div v-for="name in folderOnly" :key="name" class="tag-row">
+          <button
+            class="tag-item"
+            :class="{ active: activeTag === name }"
+            @click="selectTag(name)"
+          >
+            <span class="tag-name">{{ name }}</span>
+            <span class="tag-count">0</span>
+          </button>
+          <button
+            class="tag-more"
+            type="button"
+            title="文件夹操作"
+            @click.stop="toggleFolderMenu(name, $event)"
           >⋯</button>
         </div>
         <div v-if="untaggedCount > 0" class="tag-row">

@@ -29,6 +29,16 @@ func (s *Store) Tree(kind string) ([]*Node, error) {
 	if nodes == nil {
 		nodes = []*Node{}
 	}
+	// 附件目录不是文章文件夹
+	if kind == KindNotes {
+		filtered := make([]*Node, 0, len(nodes))
+		for _, node := range nodes {
+			if node.Name != noteAttachmentsDir {
+				filtered = append(filtered, node)
+			}
+		}
+		nodes = filtered
+	}
 	return nodes, nil
 }
 
