@@ -58,6 +58,7 @@ const heading = computed(() => {
 
 function selectTag(tag: string) {
   activeTag.value = activeTag.value === tag ? "" : tag;
+  resetFolderConfirm();
 }
 
 function blankForm(): FormState {
@@ -212,6 +213,42 @@ async function remove(note?: NoteMeta) {
   }
 }
 
+/* 删除文件夹：按当前选中的标签删除 posts/<标签目录> 整个文件夹 */
+const confirmingFolder = ref(false);
+let folderConfirmTimer = 0;
+
+const folderToDelete = computed(() => {
+  if (activeTag.value === UNTAGGED) return "未分类";
+  return activeTag.value ? folderForTag(activeTag.value) : "";
+});
+
+function resetFolderConfirm() {
+  window.clearTimeout(folderConfirmTimer);
+  confirmingFolder.value = false;
+}
+
+async function deleteFolder() {
+  const dir = folderToDelete.value;
+  if (!dir) return;
+  if (!confirmingFolder.value) {
+    confirmingFolder.value = true;
+    window.clearTimeout(folderConfirmTimer);
+    folderConfirmTimer = window.setTimeout(resetFolderConfirm, 5000);
+    return;
+  }
+  resetFolderConfirm();
+  error.value = "";
+  notice.value = "";
+  try {
+    await adminApi.deleteCategory("notes", dir, true);
+    if (editingPath.value?.startsWith(`${dir}/`)) newNote();
+    await load();
+    notice.value = `已删除文件夹 posts/${dir}`;
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
+}
+
 async function togglePreview() {
   showPreview.value = !showPreview.value;
   if (showPreview.value) {
@@ -237,6 +274,15 @@ onMounted(() => {
       </div>
       <div class="actions">
         <button class="btn" @click="load">刷新</button>
+        <button
+          v-if="folderToDelete"
+          class="btn danger"
+          :class="{ confirming: confirmingFolder }"
+          :title="`删除 posts/${folderToDelete} 及其中所有文章`"
+          @click="deleteFolder"
+        >
+          {{ confirmingFolder ? "确认删除？" : "删除文件夹" }}
+        </button>
         <button class="btn primary" @click="newNote">+ 新建笔记</button>
       </div>
     </div>
@@ -419,6 +465,24 @@ h2 {
 .btn.danger {
   border-color: #e5484d;
   color: #e5484d;
+}
+
+.btn.danger:hover {
+  border-color: #e5484d;
+  color: #e5484d;
+}
+
+.btn.danger.confirming {
+  border-color: #8f1d21;
+  background: #8f1d21;
+  color: #fff;
+  animation: confirm-pulse 1s ease-in-out infinite;
+}
+
+@keyframes confirm-pulse {
+  50% {
+    opacity: 0.72;
+  }
 }
 
 .btn:disabled {

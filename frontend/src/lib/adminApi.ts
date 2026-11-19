@@ -123,10 +123,12 @@ export const adminApi = {
       body: JSON.stringify({ kind, path, name }),
     });
   },
-  deleteCategory(kind: string, path: string) {
-    return request<{ status: string }>(`/categories${query({ kind, path })}`, {
-      method: "DELETE",
-    });
+  /** force=true 时连同目录里的文件/子分类一起删除 */
+  deleteCategory(kind: string, path: string, force = false) {
+    return request<{ status: string }>(
+      `/categories${query({ kind, path, force: force ? "1" : "" })}`,
+      { method: "DELETE" }
+    );
   },
 
   listNotes(category: string) {

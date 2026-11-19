@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"mime/multipart"
@@ -156,6 +157,54 @@ func TestListAllNotes(t *testing.T) {
 	}
 	if notes[0].Path != "未分类/c.md" {
 		t.Fatalf("无标签笔记应归入 未分类/: %s", notes[0].Path)
+	}
+}
+
+func TestDeleteCategoryForce(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateNote("a", NoteInput{
+		Title: "A", Date: "2026-01-01", Tags: []string{"临时目录"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 非空目录默认拒绝删除
+	if err := st.DeleteCategory(KindNotes, "临时目录", false); !errors.Is(err, ErrNotEmpty) {
+		t.Fatalf("非空目录应返回 ErrNotEmpty，实际: %v", err)
+	}
+	// force 连同文章一起删除
+	if err := st.DeleteCategory(KindNotes, "临时目录", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "notes", "临时目录")); !os.IsNotExist(err) {
+		t.Fatal("强制删除后目录仍存在")
+	}
+
+	// 文章附件目录不允许删除
+	picture := filepath.Join(root, "notes", "Picture")
+	if err := os.MkdirAll(picture, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteCategory(KindNotes, "Picture", true); !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("Picture 目录应拒绝删除，实际: %v", err)
+	}
+
+	// 图片分类同样支持强制删除
+	if _, err := st.CreateCategory(KindImages, "", "整删"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "images", "整删", "x.png"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteCategory(KindImages, "整删", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "images", "整删")); !os.IsNotExist(err) {
+		t.Fatal("图片分类强制删除后目录仍存在")
 	}
 }
 

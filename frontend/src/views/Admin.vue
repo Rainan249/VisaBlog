@@ -82,6 +82,7 @@ async function loadTrees() {
 
 function select(path: string) {
   selectedImages.value = path;
+  resetCategoryConfirm();
 }
 
 async function createCategory() {
@@ -111,11 +112,26 @@ async function renameCategory() {
   }
 }
 
+/* 删除文件夹：第一次点击进入确认，再点一次连同里面的图片/子分类一起删除 */
+const confirmingCategory = ref(false);
+let categoryConfirmTimer = 0;
+
+function resetCategoryConfirm() {
+  window.clearTimeout(categoryConfirmTimer);
+  confirmingCategory.value = false;
+}
+
 async function deleteCategory() {
   if (!selected.value) return;
-  if (!confirm(`确定删除分类「${selected.value}」？分类必须为空。`)) return;
+  if (!confirmingCategory.value) {
+    confirmingCategory.value = true;
+    window.clearTimeout(categoryConfirmTimer);
+    categoryConfirmTimer = window.setTimeout(() => (confirmingCategory.value = false), 5000);
+    return;
+  }
+  resetCategoryConfirm();
   try {
-    await adminApi.deleteCategory("images", selected.value);
+    await adminApi.deleteCategory("images", selected.value, true);
     await loadTrees();
     select("");
   } catch (err) {
@@ -195,7 +211,15 @@ onUnmounted(() => {
           <div class="cat-actions">
             <button class="mini" @click="createCategory">+ 子分类</button>
             <button class="mini" :disabled="!selected" @click="renameCategory">重命名</button>
-            <button class="mini danger" :disabled="!selected" @click="deleteCategory">删除</button>
+            <button
+              class="mini danger"
+              :class="{ confirming: confirmingCategory }"
+              :disabled="!selected"
+              :title="selected ? `删除 ${selected} 及其中所有图片和子分类` : ''"
+              @click="deleteCategory"
+            >
+              {{ confirmingCategory ? "确认删除？" : "删除文件夹" }}
+            </button>
           </div>
           <p v-if="treeError" class="error small">{{ treeError }}</p>
         </aside>
@@ -459,6 +483,19 @@ onUnmounted(() => {
 .mini.danger:hover:not(:disabled) {
   border-color: #e5484d;
   color: #e5484d;
+}
+
+.mini.danger.confirming {
+  border-color: #8f1d21;
+  background: #8f1d21;
+  color: #fff;
+  animation: confirm-pulse 1s ease-in-out infinite;
+}
+
+@keyframes confirm-pulse {
+  50% {
+    opacity: 0.72;
+  }
 }
 
 .content {

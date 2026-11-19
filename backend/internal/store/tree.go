@@ -123,13 +123,25 @@ func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 	return &Node{Name: newName, Path: newRel, Children: []*Node{}}, nil
 }
 
-func (s *Store) DeleteCategory(kind, rel string) error {
-	if strings.TrimSpace(rel) == "" {
+// DeleteCategory 删除分类目录；force 为 true 时连同目录内的文件和子分类一起删除。
+func (s *Store) DeleteCategory(kind, rel string, force bool) error {
+	rel = strings.TrimSpace(rel)
+	if rel == "" {
+		return ErrInvalidPath
+	}
+	// 文章附件目录是所有文章共用的资源，不允许当普通文件夹删除
+	if kind == KindNotes && rel == noteAttachmentsDir {
 		return ErrInvalidPath
 	}
 	target, err := s.resolve(kind, rel)
 	if err != nil {
 		return err
+	}
+	if _, err := os.Stat(target); err != nil {
+		return ErrNotFound
+	}
+	if force {
+		return os.RemoveAll(target)
 	}
 	entries, err := os.ReadDir(target)
 	if err != nil {

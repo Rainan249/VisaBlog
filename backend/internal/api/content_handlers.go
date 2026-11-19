@@ -65,7 +65,8 @@ func (s *Server) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = store.KindNotes
 	}
-	if err := s.store.DeleteCategory(kind, r.URL.Query().Get("path")); err != nil {
+	force := r.URL.Query().Get("force")
+	if err := s.store.DeleteCategory(kind, r.URL.Query().Get("path"), force == "1" || force == "true"); err != nil {
 		fail(w, err)
 		return
 	}
