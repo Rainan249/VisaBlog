@@ -37,7 +37,7 @@ func Load() Config {
 		AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
 		SessionSecret:     os.Getenv("SESSION_SECRET"),
 		NotesDir:          env("NOTES_DIR", pickDir("../frontend/posts", "frontend/posts")),
-		ImagesDir:         env("IMAGES_DIR", pickDir("../frontend/public/uploads", "frontend/public/uploads")),
+		ImagesDir:         env("IMAGES_DIR", pickDir("../frontend/public/gallery", "frontend/public/gallery")),
 		FeedbackDir:       env("FEEDBACK_DIR", "data/feedback"),
 		AuthDisabled:      envBool("AUTH_DISABLED", false),
 		CookieSecure:      envBool("COOKIE_SECURE", false),

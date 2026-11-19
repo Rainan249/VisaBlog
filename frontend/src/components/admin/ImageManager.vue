@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { adminApi, apiOrigin, type ImageItem } from "../../lib/adminApi";
+import { onMounted, ref, watch } from "vue";
+import { adminApi, type ImageItem } from "../../lib/adminApi";
 
 const props = defineProps<{ category: string }>();
 
@@ -10,6 +10,8 @@ const uploading = ref(false);
 const error = ref("");
 const notice = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
+const folderInput = ref<HTMLInputElement | null>(null);
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
 async function load() {
   loading.value = true;
@@ -28,18 +30,33 @@ function pick() {
   fileInput.value?.click();
 }
 
+function pickFolder() {
+  folderInput.value?.click();
+}
+
 async function onFiles(event: Event) {
   const input = event.target as HTMLInputElement;
-  const files = Array.from(input.files ?? []);
+  const selected = Array.from(input.files ?? []);
   input.value = "";
-  if (files.length === 0) return;
+  if (selected.length === 0) return;
+  if (!props.category) {
+    error.value = "请先选择或新建一个分类；根目录图片不会显示在相册页";
+    return;
+  }
+
+  const files = selected.filter((file) => IMAGE_RE.test(file.name));
+  if (files.length === 0) {
+    error.value = "没有找到图片文件";
+    return;
+  }
 
   uploading.value = true;
   error.value = "";
   notice.value = "";
   try {
     const { images: uploaded } = await adminApi.uploadImages(props.category, files);
-    notice.value = `已上传 ${uploaded.length} 张`;
+    const ignored = selected.length - files.length;
+    notice.value = `已上传 ${uploaded.length} 张` + (ignored ? `，忽略 ${ignored} 个非图片文件` : "");
     await load();
   } catch (err) {
     error.value = (err as Error).message;
@@ -74,6 +91,13 @@ function formatSize(bytes: number) {
 }
 
 watch(() => props.category, load, { immediate: true });
+
+onMounted(() => {
+  // 文件夹选择是非标准属性，只能在运行时设置
+  if (folderInput.value) {
+    (folderInput.value as HTMLInputElement & { webkitdirectory: boolean }).webkitdirectory = true;
+  }
+});
 </script>
 
 <template>
@@ -85,10 +109,12 @@ watch(() => props.category, load, { immediate: true });
       </div>
       <div class="actions">
         <button class="btn" @click="load">刷新</button>
-        <button class="btn primary" :disabled="uploading" @click="pick">
+        <button class="btn primary" :disabled="uploading || !category" @click="pick">
           {{ uploading ? "上传中…" : "上传图片" }}
         </button>
+        <button class="btn" :disabled="uploading || !category" @click="pickFolder">上传文件夹</button>
         <input ref="fileInput" class="file" type="file" accept="image/*" multiple @change="onFiles" />
+        <input ref="folderInput" class="file" type="file" multiple @change="onFiles" />
       </div>
     </div>
 
@@ -96,12 +122,14 @@ watch(() => props.category, load, { immediate: true });
     <p v-else-if="notice" class="alert ok">{{ notice }}</p>
 
     <p v-if="loading" class="hint">加载中…</p>
-    <p v-else-if="images.length === 0" class="hint">该分类下还没有图片，点击右上角上传</p>
+    <p v-else-if="images.length === 0" class="hint">
+      {{ category ? "该分类下还没有图片，点击右上角上传" : "请先在左侧选择或新建一个分类" }}
+    </p>
 
     <div v-else class="grid">
       <figure v-for="image in images" :key="image.path" class="card">
         <div class="thumb">
-          <img :src="apiOrigin + image.url" :alt="image.name" loading="lazy" />
+          <img :src="image.url" :alt="image.name" loading="lazy" />
         </div>
         <figcaption>
           <span class="name" :title="image.name">{{ image.name }}</span>

@@ -244,15 +244,17 @@ func TestSaveNoteImagesPreservesNames(t *testing.T) {
 	}
 }
 
-func TestSafeUploadName(t *testing.T) {
-	if _, err := safeUploadName("../../evil.png"); err != nil {
-		// filepath.Base 会把它降级成 evil.png，属于可接受行为
-		t.Logf("降级处理: %v", err)
+func TestSafeAttachmentName(t *testing.T) {
+	if name, err := safeAttachmentName("../../evil.png"); err != nil || name != "evil.png" {
+		t.Fatalf("应降级为文件名本身: %q %v", name, err)
 	}
-	if name, err := safeUploadName("Pasted image 2026 (1).PNG"); err != nil || name != "Pasted-image-2026-1.png" {
-		t.Fatalf("文件名规范化错误: %q %v", name, err)
+	if name, err := safeAttachmentName("Pasted image 2026 (1).PNG"); err != nil || name != "Pasted image 2026 (1).PNG" {
+		t.Fatalf("应保留原文件名: %q %v", name, err)
 	}
-	if _, err := safeUploadName("shell.exe"); err == nil {
+	if _, err := safeAttachmentName("shell.exe"); err == nil {
 		t.Fatal("非图片扩展名应被拒绝")
+	}
+	if _, err := safeAttachmentName("bad?.png"); err == nil {
+		t.Fatal("非法字符应被拒绝")
 	}
 }

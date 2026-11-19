@@ -48,9 +48,6 @@ func New(cfg config.Config, st *store.Store, am *auth.Manager) http.Handler {
 	mux.Handle("GET /api/admin/feedback", protected(s.handleListFeedback))
 	mux.Handle("DELETE /api/admin/feedback", protected(s.handleDeleteFeedback))
 
-	// 后台缩略图/图片预览；前端 public/uploads 由 Vite 直接服务，这里用于独立部署
-	mux.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir(cfg.ImagesDir))))
-
 	return s.withMiddleware(mux)
 }
 

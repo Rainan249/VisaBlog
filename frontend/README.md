@@ -19,9 +19,9 @@ npm run typecheck  # 只跑 vue-tsc
 - 登录：单用户，bcrypt + JWT HttpOnly Cookie
 - 笔记：按标签浏览 + Markdown 编辑/预览，按首个标签写入 `posts/<标签>/`；可直接粘贴 Obsidian 导出的 Markdown
 - 内嵌图片：编辑器内「上传图片 / 上传文件夹」统一保存到 `posts/Picture`（保留原文件名），正文用 `![[文件名]]` 引用
-- 图片：分类树 + 多图上传，写入 `public/uploads/`
+- 图片：大类/子类分类树 + 单张/多张/文件夹上传，直接写入 `public/gallery/`（相册页共用）
 
-本地开发时 Vite 已把 `/api`、`/uploads` 代理到 `http://127.0.0.1:8080`。
+本地开发时 Vite 已把 `/api` 代理到 `http://127.0.0.1:8080`。
 若前后端分开部署，设置 `VITE_API_BASE` 指向后端地址。
 
 环境变量（复制 `.env.example` 为 `.env`）：

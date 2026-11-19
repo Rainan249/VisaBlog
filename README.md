@@ -51,7 +51,7 @@ npm run dev                   # http://localhost:5173
 - 站点：<http://localhost:5173/>
 - 后台：<http://localhost:5173/admin>
 
-Vite 会把 `/api` 与 `/uploads` 代理到 `http://127.0.0.1:8080`。
+Vite 会把 `/api` 代理到 `http://127.0.0.1:8080`。
 
 ## 当前测试模式
 
@@ -71,10 +71,9 @@ AUTH_DISABLED=true
 | --- | --- |
 | 笔记 Markdown | `frontend/posts/<首个标签>/<文件名>.md` |
 | 笔记内嵌图片 | `frontend/posts/Picture/`（构建时输出到 `/images/`） |
-| 后台上传图片 | `frontend/public/uploads/<分类路径>/` |
-| 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
+| 后台上传图片 / 相册图片 | `frontend/public/gallery/<大类>/<子类>/` |
 
-笔记目录按 frontmatter 的第一个标签组织（没有标签的放 `未分类/`），文章的 URL 分类同样取第一个标签，因此移动目录不会改变链接。后台仍按标签归类浏览，不展示目录树；新建或修改笔记时目录由第一个标签自动决定，改标签会把文件一并移动。后台编辑器可直接粘贴 Obsidian 导出的 Markdown，「上传图片 / 上传文件夹」会把附件保存到 `posts/Picture` 并保留原文件名。图片仍按目录上传、新建/重命名/删除分类。
+笔记目录按 frontmatter 的第一个标签组织（没有标签的放 `未分类/`），文章的 URL 分类同样取第一个标签，因此移动目录不会改变链接。后台仍按标签归类浏览，不展示目录树；新建或修改笔记时目录由第一个标签自动决定，改标签会把文件一并移动。后台编辑器可直接粘贴 Obsidian 导出的 Markdown，「上传图片 / 上传文件夹」会把附件保存到 `posts/Picture` 并保留原文件名。后台「图片」直接管理相册的 `public/gallery` 分类，可上传单张、多张或整个文件夹，相册页展示的就是同一批图片。
 
 ## 部署
 

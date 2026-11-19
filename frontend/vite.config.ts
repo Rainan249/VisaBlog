@@ -247,6 +247,19 @@ export default defineConfig(({ mode }) => {
             return `export default ${JSON.stringify(scanGalleryData())}`;
           }
         },
+        configureServer(server) {
+          // 后台上传/删除图片后让相册数据失效并刷新
+          server.watcher.add(path.join(process.cwd(), "public", "gallery"));
+          const refresh = (file: string) => {
+            if (!/\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i.test(file)) return;
+            const mod = server.moduleGraph.getModuleById("\0virtual:gallery-data");
+            if (mod) server.moduleGraph.invalidateModule(mod);
+            server.ws.send({ type: "full-reload" });
+          };
+          server.watcher.on("add", refresh);
+          server.watcher.on("unlink", refresh);
+          server.watcher.on("change", refresh);
+        },
       },
       {
         name: "virtual-post-meta",
@@ -332,10 +345,6 @@ export default defineConfig(({ mode }) => {
       // 后台 API 走本地 Go 服务；/api/qq-music、/api/codetime 由上面的插件中间件优先处理
       proxy: {
         "/api": {
-          target: "http://127.0.0.1:8080",
-          changeOrigin: true,
-        },
-        "/uploads": {
           target: "http://127.0.0.1:8080",
           changeOrigin: true,
         },

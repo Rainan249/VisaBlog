@@ -75,7 +75,7 @@ func (s *Store) SaveImages(category string, files []*multipart.FileHeader) ([]Im
 
 	saved := make([]Image, 0, len(files))
 	for _, header := range files {
-		name, err := safeUploadName(header.Filename)
+		name, err := safeAttachmentName(header.Filename)
 		if err != nil {
 			return saved, err
 		}
@@ -139,7 +139,7 @@ func (s *Store) DeleteImage(rel string) error {
 }
 
 func mediaURL(rel string) string {
-	u := url.URL{Path: "/uploads/" + rel}
+	u := url.URL{Path: "/gallery/" + rel}
 	return u.EscapedPath()
 }
 
@@ -216,26 +216,6 @@ func safeAttachmentName(name string) (string, error) {
 		return "", errors.New("不支持的图片格式：" + ext)
 	}
 	return name, nil
-}
-
-func safeUploadName(name string) (string, error) {
-	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
-	if name == "" || name == "." || name == ".." {
-		return "", ErrInvalidPath
-	}
-	if strings.ContainsAny(name, `<>:"|?*`+"\x00") || strings.HasSuffix(name, " ") {
-		return "", ErrInvalidPath
-	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if !allowedImageExt[ext] {
-		return "", errors.New("不支持的图片格式：" + ext)
-	}
-	base := strings.TrimSuffix(name, filepath.Ext(name))
-	base = Slugify(base)
-	if base == "" {
-		base = "image"
-	}
-	return base + ext, nil
 }
 
 func uniqueName(dir, name string) string {
