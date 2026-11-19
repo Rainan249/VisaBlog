@@ -145,6 +145,8 @@ func (s *Store) RenameCategory(kind, rel, newName string) (*Node, error) {
 		if err := s.rewriteTags(dst, path.Base(rel), newName); err != nil {
 			return nil, err
 		}
+		// 保留侧边栏里的排序位置
+		s.renameFolderInOrder(path.Base(rel), newName)
 	}
 	return &Node{Name: newName, Path: newRel, Children: []*Node{}}, nil
 }

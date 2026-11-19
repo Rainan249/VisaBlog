@@ -147,6 +147,30 @@ func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+func (s *Server) handleNoteFolderOrder(w http.ResponseWriter, _ *http.Request) {
+	order, err := s.store.NoteFolderOrder()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"order": order})
+}
+
+func (s *Server) handleReorderNoteFolders(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Order []string `json:"order"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if err := s.store.ReorderNoteFolders(req.Order); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func (s *Server) handleListImages(w http.ResponseWriter, r *http.Request) {
 	images, err := s.store.ListImages(r.URL.Query().Get("category"))
 	if err != nil {

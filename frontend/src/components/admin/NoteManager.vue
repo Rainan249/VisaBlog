@@ -25,6 +25,14 @@ const showPreview = ref(false);
 const previewHtml = ref("");
 const form = ref<FormState>(blankForm());
 const activeTag = ref("");
+/** 文件夹的手动排序（目录名），没有记录的文件夹排在后面 */
+const folderOrder = ref<string[]>([]);
+
+/** 排序权重：清单里有位置就用位置，否则排到末尾 */
+function folderRank(name: string) {
+  const index = folderOrder.value.indexOf(name);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
 
 /** 笔记按 frontmatter 标签归类：这里统计每个标签的文章数 */
 const tags = computed(() => {
@@ -35,7 +43,10 @@ const tags = computed(() => {
     }
   }
   return [...counts.entries()].sort(
-    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN")
+    (a, b) =>
+      folderRank(folderForTag(a[0])) - folderRank(folderForTag(b[0])) ||
+      b[1] - a[1] ||
+      a[0].localeCompare(b[0], "zh-CN")
   );
 });
 
@@ -59,7 +70,9 @@ const folderOnly = computed(() =>
       (name) =>
         name !== "未分类" && !tags.value.some(([tag]) => folderForTag(tag) === name)
     )
-    .sort((a, b) => a.localeCompare(b, "zh-CN"))
+    .sort(
+      (a, b) => folderRank(a) - folderRank(b) || a.localeCompare(b, "zh-CN")
+    )
 );
 
 const heading = computed(() => {
@@ -171,14 +184,18 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const [noteRes, treeRes] = await Promise.allSettled([
+    const [noteRes, treeRes, orderRes] = await Promise.allSettled([
       adminApi.allNotes(),
       adminApi.tree("notes"),
+      adminApi.noteFolderOrder(),
     ]);
     if (noteRes.status === "rejected") throw noteRes.reason;
     notes.value = noteRes.value.notes;
     if (treeRes.status === "fulfilled") {
       noteFolders.value = new Set(treeRes.value.tree.map((node) => node.name));
+    }
+    if (orderRes.status === "fulfilled") {
+      folderOrder.value = orderRes.value.order;
     }
   } catch (err) {
     error.value = (err as Error).message;
@@ -409,7 +426,12 @@ function endNoteDrag() {
 }
 
 function onTagDragOver(event: DragEvent, key: string) {
-  if (!draggingNote.value) return;
+  if (draggingFolder.value) {
+    // 文件夹只能排到其他文件夹上
+    if (draggingFolder.value === key || key === UNTAGGED) return;
+  } else if (!draggingNote.value) {
+    return;
+  }
   event.preventDefault();
   if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
   dropTarget.value = key;
@@ -421,10 +443,61 @@ function onTagDragLeave(key: string) {
 
 function onTagDrop(event: DragEvent, tag: string) {
   event.preventDefault();
+  if (draggingFolder.value) {
+    const from = draggingFolder.value;
+    endFolderDrag();
+    reorderFolderRows(from, tag);
+    return;
+  }
   const note = draggingNote.value;
   endNoteDrag();
   if (!note) return;
   moveNoteTo(note, tag);
+}
+
+/* 拖拽文件夹本身：调整侧边栏顺序，保存到 posts/.folders-order.json */
+const draggingFolder = ref("");
+
+function startFolderDrag(event: DragEvent, key: string) {
+  draggingFolder.value = key;
+  event.dataTransfer?.setData("text/plain", key);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+}
+
+function endFolderDrag() {
+  draggingFolder.value = "";
+  dropTarget.value = "";
+}
+
+/** 当前侧边栏可见的文件夹行（不含「全部」和「未打标签」），按显示顺序 */
+const folderRowKeys = computed(() => [
+  ...tags.value.map(([tag]) => tag),
+  ...folderOnly.value,
+]);
+
+async function reorderFolderRows(fromKey: string, toKey: string) {
+  if (fromKey === toKey) return;
+  const keys = [...folderRowKeys.value];
+  const from = keys.indexOf(fromKey);
+  const to = keys.indexOf(toKey);
+  if (from < 0 || to < 0) return;
+  const [moved] = keys.splice(from, 1);
+  keys.splice(to, 0, moved);
+
+  const dirs: string[] = [];
+  for (const key of keys) {
+    const dir = folderForTag(key);
+    if (dir && !dirs.includes(dir)) dirs.push(dir);
+  }
+
+  error.value = "";
+  try {
+    await adminApi.reorderNoteFolders(dirs);
+    folderOrder.value = dirs;
+    notice.value = "文件夹顺序已保存";
+  } catch (err) {
+    error.value = (err as Error).message;
+  }
 }
 
 async function moveNoteTo(note: NoteMeta, tag: string) {
@@ -538,7 +611,10 @@ onMounted(() => {
         >
           <button
             class="tag-item"
-            :class="{ active: activeTag === tag }"
+            :class="{ active: activeTag === tag, dragging: draggingFolder === tag }"
+            draggable="true"
+            @dragstart="startFolderDrag($event, tag)"
+            @dragend="endFolderDrag"
             @click="selectTag(tag)"
           >
             <span class="tag-name">{{ tag }}</span>
@@ -569,7 +645,10 @@ onMounted(() => {
         >
           <button
             class="tag-item"
-            :class="{ active: activeTag === name }"
+            :class="{ active: activeTag === name, dragging: draggingFolder === name }"
+            draggable="true"
+            @dragstart="startFolderDrag($event, name)"
+            @dragend="endFolderDrag"
             @click="selectTag(name)"
           >
             <span class="tag-name">{{ name }}</span>
@@ -841,6 +920,15 @@ h2 {
   background: rgba(var(--accent-rgb), 0.12);
   border-color: rgba(var(--accent-rgb), 0.28);
   color: var(--accent);
+}
+
+.tag-item[draggable="true"] {
+  cursor: grab;
+}
+
+.tag-item.dragging {
+  opacity: 0.45;
+  cursor: grabbing;
 }
 
 .tag-row {

@@ -41,6 +41,8 @@ func New(cfg config.Config, st *store.Store, am *auth.Manager) http.Handler {
 	mux.Handle("POST /api/admin/notes", protected(s.handleCreateNote))
 	mux.Handle("PUT /api/admin/note", protected(s.handleUpdateNote))
 	mux.Handle("DELETE /api/admin/note", protected(s.handleDeleteNote))
+	mux.Handle("GET /api/admin/note-folders", protected(s.handleNoteFolderOrder))
+	mux.Handle("PUT /api/admin/note-folders", protected(s.handleReorderNoteFolders))
 	mux.Handle("GET /api/admin/images", protected(s.handleListImages))
 	mux.Handle("POST /api/admin/images", protected(s.handleUploadImages))
 	mux.Handle("POST /api/admin/note-images", protected(s.handleUploadNoteImages))

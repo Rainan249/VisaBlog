@@ -299,6 +299,40 @@ func TestNoteDirectoryFollowsTags(t *testing.T) {
 	}
 }
 
+func TestNoteFolderOrder(t *testing.T) {
+	root := t.TempDir()
+	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"甲", "乙", "丙"} {
+		if _, err := st.CreateCategory(KindNotes, "", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 不存在和重复的目录名会被忽略
+	if err := st.ReorderNoteFolders([]string{"丙", "不存在", "甲", "丙"}); err != nil {
+		t.Fatal(err)
+	}
+	order, err := st.NoteFolderOrder()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(order, ",") != "丙,甲" {
+		t.Fatalf("顺序未按清单保存: %v", order)
+	}
+
+	// 文件夹改名后保留排序位置
+	if _, err := st.RenameCategory(KindNotes, "丙", "丁"); err != nil {
+		t.Fatal(err)
+	}
+	order, _ = st.NoteFolderOrder()
+	if strings.Join(order, ",") != "丁,甲" {
+		t.Fatalf("改名后顺序应保留: %v", order)
+	}
+}
+
 func TestGalleryReorderAndMove(t *testing.T) {
 	root := t.TempDir()
 	st, err := New(filepath.Join(root, "notes"), filepath.Join(root, "images"), filepath.Join(root, "feedback"))

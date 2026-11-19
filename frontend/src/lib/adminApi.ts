@@ -151,6 +151,16 @@ export const adminApi = {
   deleteNote(path: string) {
     return request<{ status: string }>(`/note${query({ path })}`, { method: "DELETE" });
   },
+  /** 侧边栏文章文件夹的展示顺序 */
+  noteFolderOrder() {
+    return request<{ order: string[] }>("/note-folders");
+  },
+  reorderNoteFolders(order: string[]) {
+    return request<{ status: string }>("/note-folders", {
+      method: "PUT",
+      body: JSON.stringify({ order }),
+    });
+  },
 
   /** 文章内嵌图片：保存到 posts/Picture，保留原文件名 */
   uploadNoteImages(files: File[]) {
