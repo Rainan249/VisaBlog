@@ -187,12 +187,23 @@ async function load() {
   }
 }
 
-function newNote() {
+/** 在某个文件夹下新建文章：预填首个标签（=保存目录）并切到该文件夹 */
+function newNote(tag = "") {
+  closeFolderMenu();
+  resetNoteConfirm();
   editingPath.value = null;
   form.value = blankForm();
+  if (tag) {
+    form.value.tags = tag === UNTAGGED ? "" : tag;
+    activeTag.value = tag;
+  }
   showPreview.value = false;
   previewHtml.value = "";
   notice.value = "";
+}
+
+function newNoteIn(tag: string) {
+  newNote(tag);
 }
 
 async function open(note: NoteMeta) {
@@ -240,13 +251,30 @@ async function save() {
   }
 }
 
-async function remove(note?: NoteMeta) {
-  if (!note) return;
-  if (!confirm(`确定删除「${note.title}」？`)) return;
+/* 文章行右侧的删除：第一次点击进入确认，再点一次才真正删除 */
+const confirmingDelete = ref("");
+let deleteTimer = 0;
+
+function resetNoteConfirm() {
+  window.clearTimeout(deleteTimer);
+  confirmingDelete.value = "";
+}
+
+async function removeNote(note: NoteMeta) {
+  if (confirmingDelete.value !== note.path) {
+    resetNoteConfirm();
+    confirmingDelete.value = note.path;
+    deleteTimer = window.setTimeout(() => (confirmingDelete.value = ""), 5000);
+    return;
+  }
+  resetNoteConfirm();
+  error.value = "";
+  notice.value = "";
   try {
     await adminApi.deleteNote(note.path);
     if (editingPath.value === note.path) newNote();
     await load();
+    notice.value = `已删除「${note.title}」`;
   } catch (err) {
     error.value = (err as Error).message;
   }
@@ -435,7 +463,6 @@ onMounted(() => {
       </div>
       <div class="actions">
         <button class="btn" @click="load">刷新</button>
-        <button class="btn primary" @click="newNote">+ 新建笔记</button>
       </div>
     </div>
 
@@ -491,6 +518,12 @@ onMounted(() => {
             <span class="tag-count">{{ count }}</span>
           </button>
           <button
+            class="tag-add"
+            type="button"
+            title="在此文件夹新建文章"
+            @click.stop="newNoteIn(tag)"
+          >+</button>
+          <button
             v-if="hasFolder(tag)"
             class="tag-more"
             type="button"
@@ -516,6 +549,12 @@ onMounted(() => {
             <span class="tag-count">0</span>
           </button>
           <button
+            class="tag-add"
+            type="button"
+            title="在此文件夹新建文章"
+            @click.stop="newNoteIn(name)"
+          >+</button>
+          <button
             class="tag-more"
             type="button"
             title="文件夹操作"
@@ -539,6 +578,12 @@ onMounted(() => {
             <span class="tag-count">{{ untaggedCount }}</span>
           </button>
           <button
+            class="tag-add"
+            type="button"
+            title="新建无标签文章"
+            @click.stop="newNoteIn(UNTAGGED)"
+          >+</button>
+          <button
             v-if="hasFolder(UNTAGGED)"
             class="tag-more"
             type="button"
@@ -552,20 +597,31 @@ onMounted(() => {
       <aside class="note-list">
         <p v-if="loading" class="hint">加载中…</p>
         <p v-else-if="filteredNotes.length === 0" class="hint">没有文章</p>
-        <button
+        <div
           v-for="note in filteredNotes"
           :key="note.path"
-          class="note-item"
+          class="note-row"
           :class="{ active: editingPath === note.path, dragging: draggingNote?.path === note.path }"
-          draggable="true"
-          @dragstart="startNoteDrag($event, note)"
-          @dragend="endNoteDrag"
-          @click="open(note)"
         >
-          <span class="note-title">{{ note.title }}</span>
-          <span class="note-date">{{ note.date }}</span>
-          <span v-if="note.tags.length" class="note-tags">{{ note.tags.join(" · ") }}</span>
-        </button>
+          <button
+            class="note-item"
+            draggable="true"
+            @dragstart="startNoteDrag($event, note)"
+            @dragend="endNoteDrag"
+            @click="open(note)"
+          >
+            <span class="note-title">{{ note.title }}</span>
+            <span class="note-date">{{ note.date }}</span>
+            <span v-if="note.tags.length" class="note-tags">{{ note.tags.join(" · ") }}</span>
+          </button>
+          <button
+            class="note-del"
+            :class="{ confirming: confirmingDelete === note.path }"
+            type="button"
+            :title="confirmingDelete === note.path ? '再点一次确认删除' : `删除「${note.title}」`"
+            @click.stop="removeNote(note)"
+          >{{ confirmingDelete === note.path ? "确认" : "删除" }}</button>
+        </div>
       </aside>
 
       <section class="editor">
@@ -628,11 +684,6 @@ onMounted(() => {
           <button class="btn primary" :disabled="saving" @click="save">
             {{ saving ? "保存中…" : editingPath ? "保存修改" : "创建笔记" }}
           </button>
-          <button
-            v-if="editingPath"
-            class="btn danger"
-            @click="remove(notes.find((n) => n.path === editingPath))"
-          >删除</button>
         </div>
       </section>
     </div>
@@ -702,16 +753,6 @@ h2 {
   opacity: 0.9;
 }
 
-.btn.danger {
-  border-color: #e5484d;
-  color: #e5484d;
-}
-
-.btn.danger:hover {
-  border-color: #e5484d;
-  color: #e5484d;
-}
-
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -736,7 +777,7 @@ h2 {
 
 .note-layout {
   display: grid;
-  grid-template-columns: 132px 230px minmax(0, 1fr);
+  grid-template-columns: 176px 230px minmax(0, 1fr);
   gap: 16px;
   min-height: 0;
 }
@@ -814,6 +855,32 @@ h2 {
   color: var(--accent);
 }
 
+.tag-add {
+  flex-shrink: 0;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 1rem;
+  line-height: 1;
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.tag-row:hover .tag-add,
+.tag-add:focus-visible {
+  opacity: 1;
+}
+
+.tag-add:hover,
+.tag-add:focus-visible {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
 .menu-backdrop {
   position: fixed;
   inset: 0;
@@ -878,6 +945,18 @@ h2 {
   padding-right: 4px;
 }
 
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.note-row .note-item {
+  flex: 1;
+  min-width: 0;
+}
+
 .note-item {
   display: flex;
   flex-direction: column;
@@ -895,7 +974,7 @@ h2 {
   background: var(--bg-secondary);
 }
 
-.note-item.active {
+.note-row.active .note-item {
   background: rgba(var(--accent-rgb), 0.1);
   border-color: rgba(var(--accent-rgb), 0.25);
 }
@@ -904,9 +983,47 @@ h2 {
   cursor: grab;
 }
 
-.note-item.dragging {
+.note-row.dragging .note-item {
   opacity: 0.45;
   cursor: grabbing;
+}
+
+.note-del {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #e5484d;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.note-row:hover .note-del,
+.note-del:focus-visible {
+  opacity: 1;
+}
+
+.note-del:hover,
+.note-del:focus-visible {
+  background: rgba(229, 72, 77, 0.12);
+  border-color: #e5484d;
+}
+
+.note-del.confirming {
+  opacity: 1;
+  border-color: #8f1d21;
+  background: #8f1d21;
+  color: #fff;
+  animation: confirm-pulse 1s ease-in-out infinite;
+}
+
+@keyframes confirm-pulse {
+  50% {
+    opacity: 0.72;
+  }
 }
 
 .tag-row.drop-target {
@@ -1183,9 +1300,10 @@ select:focus {
     border-color: var(--border);
   }
   .note-list {
-    flex-direction: row;
-    flex-wrap: wrap;
     max-height: none;
+  }
+  .note-row {
+    width: 100%;
   }
   .grid {
     grid-template-columns: 1fr;
