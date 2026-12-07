@@ -19,7 +19,7 @@ const featuredPosts = computed<PostMeta[]>(() => getAllPosts().slice(0, 5));
 const scrollProgress = ref(0); // 0 = top, 1 = bottom
 const isBottomVisible = ref(false);
 
-// CodeTime 编程总时长。codetime.dev 没有 CORS 头，前端只能走自己的 /api/codetime 代理
+// CodeTime 编程总时长。codetime.dev 没有 CORS 头，前端只能走同源的 /api/codetime（Go 后端代理）
 // seconds 是代理顺手解析出的秒数；页面只用上游原文，这个字段仍留在响应里备用
 type CodeTime = { label: string; message: string; seconds: number | null };
 const codeTime = ref<CodeTime | null>(null);

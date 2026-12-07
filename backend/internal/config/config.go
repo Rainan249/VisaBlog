@@ -24,6 +24,7 @@ type Config struct {
 	AuthDisabled      bool
 	CookieSecure      bool
 	AllowedOrigin     string
+	QQMusicAPIKey     string
 }
 
 func Load() Config {
@@ -42,6 +43,7 @@ func Load() Config {
 		AuthDisabled:      envBool("AUTH_DISABLED", false),
 		CookieSecure:      envBool("COOKIE_SECURE", false),
 		AllowedOrigin:     os.Getenv("ALLOWED_ORIGIN"),
+		QQMusicAPIKey:     strings.TrimSpace(os.Getenv("QQMUSIC_API_KEY")),
 	}
 
 	if cfg.SessionSecret == "" {

@@ -8,23 +8,35 @@ import (
 	"time"
 
 	"visablog/backend/internal/auth"
+	"visablog/backend/internal/codetime"
 	"visablog/backend/internal/config"
+	"visablog/backend/internal/qqmusic"
 	"visablog/backend/internal/store"
 )
 
 type Server struct {
-	cfg   config.Config
-	store *store.Store
-	auth  *auth.Manager
+	cfg      config.Config
+	store    *store.Store
+	auth     *auth.Manager
+	qqMusic  *qqmusic.Service
+	codeTime *codetime.Service
 }
 
 func New(cfg config.Config, st *store.Store, am *auth.Manager) http.Handler {
-	s := &Server{cfg: cfg, store: st, auth: am}
+	s := &Server{
+		cfg:      cfg,
+		store:    st,
+		auth:     am,
+		qqMusic:  qqmusic.New(cfg.QQMusicAPIKey),
+		codeTime: codetime.New(),
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("GET /api/qq-music", s.handleQQMusic)
+	mux.HandleFunc("GET /api/codetime", s.handleCodeTime)
 	mux.HandleFunc("POST /api/feedback", s.handleCreateFeedback)
 	mux.HandleFunc("POST /api/admin/login", s.handleLogin)
 	mux.HandleFunc("POST /api/admin/logout", s.handleLogout)

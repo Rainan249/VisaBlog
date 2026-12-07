@@ -77,8 +77,9 @@ AUTH_DISABLED=true
 
 ## 部署
 
-- 前端仍按原有方式部署到 Vercel（`frontend`）。
-- Go 后端需要独立运行在有持久磁盘的服务器上；把 `NOTES_DIR` / `IMAGES_DIR` 指向该服务器上的内容目录，并在前端设置 `VITE_API_BASE` 指向后端地址。
+- 前端是 Vite 静态产物，可部署到 OpenResty/Nginx；Go 后端提供 `/api/admin/*`、`/api/feedback`、`/api/qq-music` 和 `/api/codetime`。
+- 同源部署时把 `/api/` 全部反向代理到 Go（默认 `127.0.0.1:8080`），前端 `VITE_API_BASE` 留空；`QQMUSIC_API_KEY` 配在 Go 进程环境。
+- 前端目录只保留静态构建产物，不再包含 Serverless 函数或平台部署配置。
 - 后台上传后如需更新线上静态站，需要重新构建前端（这是当前静态架构的约束，后续可改成构建钩子或运行时内容 API）。
 
 详细说明见 [`frontend/README.md`](frontend/README.md) 和 [`backend/README.md`](backend/README.md)。

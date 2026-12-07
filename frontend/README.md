@@ -30,7 +30,8 @@ npm run typecheck  # 只跑 vue-tsc
 | --- | --- |
 | `VITE_SITE_URL` | 线上域名。配置后构建时才会生成 `rss.xml` / `sitemap.xml` / `robots.txt` |
 | `VITE_WALINE_SERVER` | Waline 评论服务地址；不配则不显示评论区 |
-| `QQMUSIC_API_KEY` | QQ 音乐听歌报告接口密钥；不配则关于页显示「暂未取到」 |
+
+QQ 音乐密钥已迁移到 Go 后端：配置 `backend/.env` 的 `QQMUSIC_API_KEY`，不再使用前端环境变量。
 
 ## 目录结构
 
@@ -43,7 +44,6 @@ src/
 └─ style.css     全局设计变量与 Markdown 样式
 posts/           Obsidian 笔记（Markdown + 附件）
 public/gallery/  相册图片，构建时自动扫描
-api/             Vercel Serverless 函数：QQ 音乐 / CodeTime 代理
 ```
 
 ## 内容约定
@@ -63,4 +63,4 @@ api/             Vercel Serverless 函数：QQ 音乐 / CodeTime 代理
 
 ## 部署
 
-推送到 `main` 后由 Vercel 构建；`vercel.json` 已配置 `/api/*` 函数与 SPA rewrite。
+静态产物部署到任意 Web 服务器；同源部署时把 `/api/` 全部反向代理到 Go 后端（默认 `127.0.0.1:8080`）。QQ 音乐与 CodeTime 均已由 Go 提供，不再需要 Serverless 函数。

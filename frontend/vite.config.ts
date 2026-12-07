@@ -1,12 +1,10 @@
-import { defineConfig, loadEnv, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import vue from "@vitejs/plugin-vue";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { buildPostSlug } from "./src/lib/slug.ts";
 import { stripMarkdown } from "./src/lib/text.ts";
-import { getQqMusicPayload } from "./api/qq-music.ts";
-import { getCodetimePayload } from "./api/codetime.ts";
 
 /** Obsidian 附件目录（相对 posts/），开发时由 /images 中间件读取，构建时复制到 dist/images */
 const IMG_DIR = "Picture";
@@ -155,29 +153,6 @@ Sitemap: ${siteUrl}/sitemap.xml
 `;
 }
 
-/**
- * 开发环境把 /api/xxx 直接回 JSON。
- * 不加这个中间件，请求会落到 SPA fallback 拿到 HTML。
- */
-function devJsonMiddleware(
-  server: ViteDevServer,
-  route: string,
-  load: () => Promise<string | null>
-) {
-  server.middlewares.use(route, async (_req, res) => {
-    const body = await load();
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    if (!body) {
-      res.statusCode = 502;
-      res.end(JSON.stringify({ error: `${route} unavailable` }));
-      return;
-    }
-    res.statusCode = 200;
-    res.end(body);
-  });
-}
-
 /** 读取后台保存的文章文件夹顺序（拖拽排序时写入 posts/.folders-order.json） */
 function readNoteFolderOrder(): string[] {
   try {
@@ -305,7 +280,6 @@ function scanGalleryData(): { name: string; subcategories: { name: string; image
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const qqMusicKey = env.QQMUSIC_API_KEY || process.env.QQMUSIC_API_KEY || "";
   const siteUrl = (env.VITE_SITE_URL || process.env.VITE_SITE_URL || "").replace(/\/$/, "");
 
   return {
@@ -391,19 +365,6 @@ export default defineConfig(({ mode }) => {
         },
       },
       {
-        name: "qq-music-dev-api",
-        configureServer(server) {
-          // maxAgeMs = 0：每次都触发一次后台刷新，但请求立刻返回已有缓存
-          devJsonMiddleware(server, "/api/qq-music", () => getQqMusicPayload(qqMusicKey, 0));
-        },
-      },
-      {
-        name: "codetime-dev-api",
-        configureServer(server) {
-          devJsonMiddleware(server, "/api/codetime", getCodetimePayload);
-        },
-      },
-      {
         name: "serve-posts-images",
         configureServer(server) {
           server.middlewares.use("/images", (req, res, next) => {
@@ -449,7 +410,7 @@ export default defineConfig(({ mode }) => {
       },
     ],
     server: {
-      // 后台 API 走本地 Go 服务；/api/qq-music、/api/codetime 由上面的插件中间件优先处理
+      // 后台 API、QQ 音乐与 CodeTime 统一走本地 Go 服务
       proxy: {
         "/api": {
           target: "http://127.0.0.1:8080",

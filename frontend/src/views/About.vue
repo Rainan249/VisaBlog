@@ -19,7 +19,6 @@ import {
   siPycharm,
   siGit,
   siGithub,
-  siVercel,
   siGooglechrome,
   siObsidian,
   siDeepseek,
@@ -50,7 +49,7 @@ interface ToolItem {
   name: string;
   desc: string;
   color?: string;
-  /** 深色模式下的图标色：品牌色是纯黑的图标（GitHub / Vercel）必须给，否则深色下整块消失 */
+  /** 深色模式下的图标色：品牌色是纯黑的图标（如 GitHub）必须给，否则深色下整块消失 */
   colorDark?: string;
 }
 
@@ -113,9 +112,8 @@ const tools: ToolItem[] = [
   // Kaku 官方绿 #4be765 白底仅 1.63:1，同样浅色压暗成 #17ab2f（3.04:1），深色用官方绿（9.77:1）
   { icon: kakuMark, name: "Kaku", desc: "AI 编码终端", color: "#17ab2f", colorDark: "#4be765" },
   { icon: siGit, name: "Git", desc: "版本管理" },
-  // 这两个品牌色是纯黑，深色下换成本页深色正文色（--text 的 #e0e0e0），不另造新色
+  // GitHub 的品牌色是纯黑，深色下换成本页深色正文色（--text 的 #e0e0e0），不另造新色
   { icon: siGithub, name: "GitHub", desc: "代码托管 · 本站仓库", colorDark: "#e0e0e0" },
-  { icon: siVercel, name: "Vercel", desc: "本站部署", colorDark: "#e0e0e0" },
   { icon: siGooglechrome, name: "Chrome", desc: "调试 & 检索" },
   { icon: siObsidian, name: "Obsidian", desc: "知识库 · 本站内容源" },
   // 三个 AI 编程代理。注意 simple-icons 里 siOpenai / siChatgpt / siCodex 都不存在，
@@ -143,7 +141,6 @@ const poweredBy = [
   { name: "Vue 3", href: "https://vuejs.org/" },
   { name: "Vite", href: "https://vite.dev/" },
   { name: "Obsidian", href: "https://obsidian.md/" },
-  { name: "Vercel", href: "https://vercel.com/" },
   { name: "Waline", href: "https://waline.js.org/" },
   { name: "marked", href: "https://marked.js.org/" },
   { name: "highlight.js", href: "https://highlightjs.org/" },
@@ -662,7 +659,7 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-/* 颜色走 CSS 变量，好按主题切换：GitHub（#181717）/ Vercel（#000000）这类纯黑品牌色
+/* 颜色走 CSS 变量，好按主题切换：GitHub（#181717）这类纯黑品牌色
    在深色卡片（--card-bg: #222224）上会和背景融成一块，必须换浅色 */
 .tool-icon path {
   fill: var(--icon-color);

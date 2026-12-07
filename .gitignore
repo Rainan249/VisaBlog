@@ -5,3 +5,4 @@
 # 后端本地配置
 backend/.env
 backend/*.exe
+backend/visablog-server

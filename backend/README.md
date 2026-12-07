@@ -26,6 +26,8 @@ npm run dev               # http://localhost:5173/admin
 
 Vite 已把 `/api` 代理到 `http://localhost:8080`。
 
+QQ 音乐报告代理读取 `QQMUSIC_API_KEY`（见 `.env.example`）。密钥只存在于 Go 进程环境，不会进入前端构建；留空时 `/api/qq-music` 返回 502 JSON。CodeTime 代理不需要密钥，内存缓存 20 分钟。
+
 ## 目录约定
 
 | 内容 | 默认目录 | 说明 |
@@ -39,6 +41,8 @@ Vite 已把 `/api` 代理到 `http://localhost:8080`。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/qq-music` | 公开。QQ 音乐月度听歌报告代理（含封面补全，内存缓存 10 分钟）；未配置密钥或上游失败返回 502 JSON |
+| GET | `/api/codetime` | 公开。CodeTime 编程总时长代理；内存缓存 20 分钟，上游失败时回退旧数据 |
 | POST | `/api/admin/login` | `{username,password}` |
 | POST | `/api/admin/logout` | 退出 |
 | GET | `/api/admin/me` | 当前登录用户 |

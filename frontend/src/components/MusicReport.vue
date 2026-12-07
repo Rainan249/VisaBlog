@@ -21,7 +21,7 @@ interface QqMonthTop {
 }
 
 interface QqReport {
-  /** 服务端从 QQ 拉取这份数据的时刻，由 api/qq-music.ts 注入 */
+  /** 服务端从 QQ 拉取这份数据的时刻，由 Go 后端 /api/qq-music 注入 */
   updatedAt?: number;
   monthData?: {
     topSong?: QqSong[];
